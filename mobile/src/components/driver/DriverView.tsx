@@ -113,10 +113,6 @@ function useBusy() {
 /** An order whose time in the pool has run out is gone from every driver's pool at once. */
 const stillInPool = (o: LiveOrder) => o.poolSecondsLeft === undefined || o.poolSecondsLeft > 0;
 
-/** "0.4 mi", "12.6 mi", "3,912 mi": tenths close by, whole miles once far away. */
-const formatMilesAway = (miles: number) =>
-  miles < 100 ? `${miles.toFixed(1)} mi` : `${String(Math.round(miles)).replace(/\B(?=(\d{3})+(?!\d))/g, ',')} mi`;
-
 const shortArea = (address: string) => {
   const parts = address.split(',').map((p) => p.trim());
   return parts[parts.length - 1] || address;
@@ -548,9 +544,13 @@ function OrderPoolScreen() {
     else entries.push({ key: o.poolGroupId ?? o.id, orders: [o] });
   }
   const numberOf = (o: LiveOrder) => pool.indexOf(o) + 1;
+  // Once the driver has orders in their route, "Go" takes them straight to the Drive screen.
+  const insets = useSafeAreaInsets();
+  const hasRoute = activeOrders > 0;
 
   return (
-    <Screen>
+    <View style={styles.fill}>
+      <Screen contentStyle={hasRoute ? { paddingBottom: insets.bottom + 110 } : undefined}>
       <Card style={styles.noPad}>
         <LiveMap style={styles.map} pins={pins} />
       </Card>
@@ -646,14 +646,9 @@ function OrderPoolScreen() {
               )}
               <Divider />
               <View style={styles.gap2}>
-                {o.pickupMilesAway != null && (
-                  <Text style={styles.poolMeta} numberOfLines={1}>
-                    {formatMilesAway(o.pickupMilesAway)} from you
-                  </Text>
-                )}
-                <Text style={o.pickupMilesAway != null ? styles.muted : styles.poolMeta} numberOfLines={1}>
-                  {o.distanceMiles} mi delivery trip ·{' '}
-                  {o.remainingSeconds > 0 ? `Ready ${formatCountdown(o.remainingSeconds)}` : 'Ready'}
+                <ReadyIn seconds={o.remainingSeconds} />
+                <Text style={styles.muted} numberOfLines={1}>
+                  {o.distanceMiles} mi delivery trip
                 </Text>
               </View>
               <View style={styles.poolActions}>
@@ -681,7 +676,30 @@ function OrderPoolScreen() {
           );
         })
       )}
-    </Screen>
+      </Screen>
+      {hasRoute && (
+        <View style={[styles.goBar, { paddingBottom: insets.bottom + 12 }]}>
+          <Button
+            label={`Go · ${activeOrders} ${activeOrders === 1 ? 'order' : 'orders'}`}
+            icon="navigate"
+            disabled={!!busy}
+            onPress={() => setActiveScreen('live_route')}
+          />
+        </View>
+      )}
+    </View>
+  );
+}
+
+/** The big "Ready in 12:30" line on a pool card: when the kitchen expects the order to be ready. */
+function ReadyIn({ seconds, first = false }: { seconds: number; first?: boolean }) {
+  return (
+    <View style={styles.rowGapShrink}>
+      <Ionicons name="restaurant-outline" size={22} color={C.ink} />
+      <Text style={styles.readyIn} numberOfLines={1}>
+        {seconds > 0 ? `${first ? 'First ready' : 'Ready'} in ${formatCountdown(seconds)}` : 'Ready now'}
+      </Text>
+    </View>
   );
 }
 
@@ -703,10 +721,7 @@ function PoolGroupCard({
   const pay = group.reduce((sum, o) => sum + (o.nextPayoutGbp ?? o.driverPayoutGbp), 0);
   const kitchens = [...new Set(group.map((o) => o.restaurantName))];
   const secondsLeft = Math.min(...group.map((o) => o.poolSecondsLeft ?? Infinity));
-  const nearest = group
-    .map((o) => o.pickupMilesAway)
-    .filter((m): m is number => m != null)
-    .sort((a, b) => a - b)[0];
+  const firstReady = Math.min(...group.map((o) => o.remainingSeconds));
   const tripMiles = +group.reduce((sum, o) => sum + o.distanceMiles, 0).toFixed(1);
   return (
     <Card style={styles.groupCard}>
@@ -745,12 +760,8 @@ function PoolGroupCard({
       ))}
       <Divider />
       <View style={styles.gap2}>
-        {nearest != null && (
-          <Text style={styles.poolMeta} numberOfLines={1}>
-            {formatMilesAway(nearest)} from you
-          </Text>
-        )}
-        <Text style={nearest != null ? styles.muted : styles.poolMeta} numberOfLines={1}>
+        <ReadyIn seconds={firstReady} first />
+        <Text style={styles.muted} numberOfLines={1}>
           {tripMiles} mi of delivery trips
         </Text>
       </View>
@@ -1296,7 +1307,19 @@ const styles = StyleSheet.create({
   groupRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   groupRowTitle: { fontSize: 15, fontWeight: '600', color: C.ink },
   poolAction: { flex: 1 },
-  poolMeta: { fontSize: 17, fontWeight: '600', color: C.ink, flexShrink: 1, fontVariant: ['tabular-nums'] },
+  readyIn: { fontSize: 22, fontWeight: '700', color: C.ink, flexShrink: 1, fontVariant: ['tabular-nums'] },
+  fill: { flex: 1 },
+  goBar: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    backgroundColor: C.surface,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: C.line,
+  },
   earn: { ...Brand.type.heading, color: C.success },
   toast: {
     flexDirection: 'row',
