@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
-import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { IconButton } from '@/components/ui';
@@ -37,10 +37,13 @@ export function AuthLayout({
         keyboardDismissMode="on-drag"
         showsVerticalScrollIndicator={false}>
         <View style={styles.brandRow}>
-          <View style={styles.logo}>
-            <Ionicons name="navigate" size={22} color="#FFFFFF" />
-          </View>
-          <Text style={styles.brandName}>In Tha Route</Text>
+          <Image source={require('../../../assets/images/velogo-mark.png')} style={styles.logo} resizeMode="contain" />
+          <Image
+            source={require('../../../assets/images/velogo-word.png')}
+            style={styles.wordmark}
+            resizeMode="contain"
+            accessibilityLabel="Velogo"
+          />
         </View>
 
         {onBack && (
@@ -75,15 +78,8 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: C.surface },
   content: { flexGrow: 1, paddingHorizontal: 24, gap: 28 },
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  logo: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    backgroundColor: C.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  brandName: { ...Brand.type.heading, color: C.ink },
+  logo: { width: 44, height: 44 },
+  wordmark: { width: 92, height: 24 },
   backRow: { marginBottom: -12 },
   hero: { gap: 6 },
   title: { ...Brand.type.display, color: C.ink },

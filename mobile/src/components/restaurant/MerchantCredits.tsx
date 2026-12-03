@@ -11,7 +11,7 @@ import { api } from '@/services/apiClient';
 const C = Brand.colors;
 
 /** Credits are bought on the web panel only; the app shows where. */
-export const BUY_ON_WEB = 'Buy credits on the In Tha Route website: Merchant → Credits.';
+export const BUY_ON_WEB = 'Buy credits on the Velogo website: Merchant → Credits.';
 
 /**
  * Whether there are enough credits to post. With less than one delivery at the merchant's fee,

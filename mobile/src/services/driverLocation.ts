@@ -98,7 +98,7 @@ async function startBackgroundUpdates() {
     pausesUpdatesAutomatically: false,
     showsBackgroundLocationIndicator: true,
     foregroundService: {
-      notificationTitle: 'In Tha Route is sharing your location',
+      notificationTitle: 'Velogo is sharing your location',
       notificationBody: 'Only while you are online or on a delivery.',
       notificationColor: Brand.colors.primary,
     },

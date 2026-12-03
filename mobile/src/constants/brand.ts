@@ -1,9 +1,9 @@
 /**
- * In Tha Route — Design System
+ * Velogo — Design System
  *
- * Neutral, airy surfaces (Uber-style) with a softened version of the legacy
- * "In Tha Route" red used sparingly as an accent: primary actions, active
- * states and brand marks only. Everything else stays calm and neutral.
+ * Neutral, airy surfaces (Uber-style) with the purple of the Velogo logo
+ * used sparingly as an accent: primary actions, active states and brand
+ * marks only. Everything else stays calm and neutral.
  */
 export const Brand = {
   colors: {
@@ -23,11 +23,12 @@ export const Brand = {
     ink3: '#8B8F98',
     inkInverse: '#FFFFFF',
 
-    // Brand accent — softened legacy red
-    primary: '#E5484D',
-    primaryPressed: '#CF3C42',
-    primarySoft: '#FFF2F2',
-    primaryLine: '#FBD5D6',
+    // Brand accent — the purple of the Velogo logo
+    primary: '#872CE3',
+    primaryPressed: '#600FC1',
+    primarySoft: '#F5EDFE',
+    primaryLine: '#E3D0FC',
+    brandDeep: '#270450', // the "Velogo" lettering
 
     // Status
     success: '#14A35A',

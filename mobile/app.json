@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "In Tha Route",
+    "name": "Velogo",
     "slug": "in-tha-route",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -17,7 +17,7 @@
     "android": {
       "package": "com.intharoute.delivery",
       "adaptiveIcon": {
-        "backgroundColor": "#F6F7F9",
+        "backgroundColor": "#270450",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
@@ -36,9 +36,9 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#F6F7F9",
+          "backgroundColor": "#1C0339",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
+          "imageWidth": 240
         }
       ],
       "expo-secure-store",
@@ -54,16 +54,16 @@
       [
         "expo-image-picker",
         {
-          "cameraPermission": "In Tha Route uses the camera to scan order receipts and photograph driver documents.",
-          "photosPermission": "In Tha Route lets you choose a receipt or document photo from your library.",
+          "cameraPermission": "Velogo uses the camera to scan order receipts and photograph driver documents.",
+          "photosPermission": "Velogo lets you choose a receipt or document photo from your library.",
           "microphonePermission": false
         }
       ],
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "In Tha Route shows your position on the map and offers you orders near you while you are online.",
-          "locationAlwaysAndWhenInUsePermission": "While you are online or on a delivery, In Tha Route keeps sharing your position when the phone is locked, so merchants know when you will arrive and you get offers near you.",
+          "locationWhenInUsePermission": "Velogo shows your position on the map and offers you orders near you while you are online.",
+          "locationAlwaysAndWhenInUsePermission": "While you are online or on a delivery, Velogo keeps sharing your position when the phone is locked, so merchants know when you will arrive and you get offers near you.",
           "isIosBackgroundLocationEnabled": true,
           "isAndroidBackgroundLocationEnabled": true,
           "isAndroidForegroundServiceEnabled": true
@@ -72,7 +72,7 @@
       [
         "expo-notifications",
         {
-          "color": "#E5484D",
+          "color": "#872CE3",
           "defaultChannel": "orders"
         }
       ]

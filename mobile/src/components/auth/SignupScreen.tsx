@@ -112,7 +112,7 @@ export function SignupScreen({
     <AuthLayout
       title={isRestaurant ? 'Merchant sign up' : 'Driver sign up'}
       subtitle={
-        isRestaurant ? undefined : 'Deliver with In Tha Route. Your documents are reviewed before you start.'
+        isRestaurant ? undefined : 'Deliver with Velogo. Your documents are reviewed before you start.'
       }
       onBack={onBack}>
       <View style={styles.form}>
