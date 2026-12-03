@@ -111,7 +111,7 @@ function Frame({ children }: { children: React.ReactNode }) {
         {mobileOpen && (
           <>
             <motion.div
-              className="fixed inset-0 z-50 bg-crimson-950/50 backdrop-blur-sm lg:hidden"
+              className="fixed inset-0 z-50 bg-grape-950/50 backdrop-blur-sm lg:hidden"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
@@ -211,7 +211,7 @@ function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle?: () =>
               {active && (
                 <motion.span
                   layoutId="nav-active"
-                  className="brand-gradient absolute inset-0 rounded-2xl shadow-[0_12px_30px_-12px_rgb(207_60_66/0.6)]"
+                  className="brand-gradient absolute inset-0 rounded-2xl shadow-[0_12px_30px_-12px_rgb(96_15_193/0.6)]"
                   transition={{ type: "spring", stiffness: 420, damping: 36 }}
                 />
               )}
@@ -222,7 +222,7 @@ function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle?: () =>
                   className={cn(
                     "relative grid min-w-5 place-items-center rounded-full px-1.5 text-[11px] font-bold tabular",
                     collapsed ? "absolute top-1.5 right-1.5 h-4 min-w-4 text-[10px]" : "h-5",
-                    active ? "bg-white text-crimson-700" : c.alert ? "bg-brand text-white" : "bg-surface-alt text-ink-2"
+                    active ? "bg-white text-grape-700" : c.alert ? "bg-brand text-white" : "bg-surface-alt text-ink-2"
                   )}
                 >
                   {c.n}
@@ -255,7 +255,7 @@ function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle?: () =>
 function TopBar({ title, subtitle, onMenu }: { title: string; subtitle: string; onMenu: () => void }) {
   return (
     <header className="brand-gradient grain relative isolate overflow-hidden pb-24 text-white">
-      <div className="pointer-events-none absolute -top-24 right-10 size-80 rounded-full bg-crimson-700/30 blur-[90px]" />
+      <div className="pointer-events-none absolute -top-24 right-10 size-80 rounded-full bg-grape-700/30 blur-[90px]" />
       <svg className="pointer-events-none absolute inset-0 h-full w-full opacity-30" preserveAspectRatio="none" viewBox="0 0 1200 200" aria-hidden>
         <path d="M-20 160 C 200 120, 380 40, 620 90 S 980 170, 1220 60" fill="none" stroke="#F5B014" strokeWidth="1.5" strokeDasharray="8 12" className="animate-dash" />
       </svg>
@@ -362,7 +362,7 @@ function ProfileMenu() {
         className="flex items-center gap-2.5 rounded-full bg-white/10 p-1 pr-3 ring-1 ring-white/15 transition hover:bg-white/20"
         aria-expanded={open}
       >
-        <span className="grid size-9 place-items-center rounded-full bg-white text-sm font-extrabold text-crimson-800">
+        <span className="grid size-9 place-items-center rounded-full bg-white text-sm font-extrabold text-grape-800">
           {initials(user.fullName) || "A"}
         </span>
         <span className="hidden text-sm font-semibold md:block">{user.fullName.split(" ")[0]}</span>

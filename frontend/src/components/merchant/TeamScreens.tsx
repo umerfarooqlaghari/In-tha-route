@@ -77,7 +77,7 @@ export function LiveRidersScreen() {
         id: `rider-${d.id}`,
         kind: "driver",
         label: initials(d.name) || "?",
-        color: (d.activeOrders ?? 0) > 0 ? "#E5484D" : "#14A35A",
+        color: (d.activeOrders ?? 0) > 0 ? "#872CE3" : "#14A35A",
         lat: d.location!.latitude,
         lng: d.location!.longitude,
         popup: [d.name, `${miles!.toFixed(1)} mi from you · ${d.activeOrders ?? 0} active order${d.activeOrders === 1 ? "" : "s"}`],
@@ -306,7 +306,7 @@ function AddDriverModal({ open, onClose }: { open: boolean; onClose: () => void 
   };
 
   return (
-    <Modal open={open} onClose={onClose} title="Add driver" subtitle="They sign in to the In Tha Route app with these details.">
+    <Modal open={open} onClose={onClose} title="Add driver" subtitle="They sign in to the Velogo app with these details.">
       <form onSubmit={save} className="space-y-4" noValidate>
         <Field label="Full name" value={f.fullName} onChange={set("fullName")} placeholder="e.g. Sam Patel" error={errors.fullName} autoFocus />
         <Field label="Email (for login)" type="email" value={f.email} onChange={set("email")} placeholder="sam@example.com" icon={<Mail className="size-4" />} error={errors.email} autoComplete="off" />

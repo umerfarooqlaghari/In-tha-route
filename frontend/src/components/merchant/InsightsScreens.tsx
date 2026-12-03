@@ -556,7 +556,7 @@ function SalesHero({ data }: { data: MerchantAnalytics }) {
             key={`l-${line}`}
             d={line}
             fill="none"
-            stroke="#E5484D"
+            stroke="#872CE3"
             strokeWidth="3"
             strokeLinecap="round"
             vectorEffect="non-scaling-stroke"
@@ -576,7 +576,7 @@ function SalesHero({ data }: { data: MerchantAnalytics }) {
             />
           ))}
           {hover != null && pts[hover] && (
-            <line x1={pts[hover].x} x2={pts[hover].x} y1={0} y2={H} stroke="#E5484D" strokeOpacity="0.3" strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />
+            <line x1={pts[hover].x} x2={pts[hover].x} y1={0} y2={H} stroke="#872CE3" strokeOpacity="0.3" strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />
           )}
         </svg>
         {hover != null && pts[hover] && (
@@ -645,7 +645,7 @@ function Kpi({
 function Speed({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
   return (
     <div className="flex flex-col items-center gap-1.5 rounded-2xl bg-surface-alt/70 p-4 text-center">
-      <span className="text-[#E5484D]">{icon}</span>
+      <span className="text-brand">{icon}</span>
       <span className="text-xl font-extrabold text-ink tabular">{value}</span>
       <span className="text-xs text-ink-3">{label}</span>
     </div>

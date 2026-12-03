@@ -100,7 +100,7 @@ export function OverviewScreen() {
     { key: "wait", label: "Waiting", value: count("preparing", "ready_for_pickup"), color: "#C27803" },
     { key: "offer", label: "Offered", value: count("batched_offered"), color: "#7A5AF8" },
     { key: "way", label: "On the way", value: count("driver_assigned"), color: "#2F6FED" },
-    { key: "coll", label: "Collected", value: count("picked_up"), color: "#E5484D" },
+    { key: "coll", label: "Collected", value: count("picked_up"), color: "#872CE3" },
     { key: "done", label: "Delivered", value: count("delivered"), color: "#14A35A" },
   ];
 
@@ -112,7 +112,7 @@ export function OverviewScreen() {
       label: shortName(r.name),
       value: r.activeOrdersCount + r.completedTodayCount,
       sub: `${r.activeOrdersCount} live`,
-      color: "linear-gradient(90deg, var(--color-crimson-700), var(--color-brand))",
+      color: "linear-gradient(90deg, var(--color-grape-700), var(--color-brand))",
     }));
 
   const platform = drivers.filter((d) => d.driverType === "platform_contracted");
@@ -172,7 +172,7 @@ export function OverviewScreen() {
             </div>
             <div className="flex flex-wrap gap-4 text-[12px] font-semibold text-ink-2">
               <Legend color="#14151A" label={`Merchants · ${restaurants.length}`} square />
-              <Legend color="#E5484D" label={`Drop-offs · ${live.length}`} />
+              <Legend color="#872CE3" label={`Drop-offs · ${live.length}`} />
               <Legend
                 color={PLATFORM_DRIVER_COLOR}
                 label={`Platform drivers · ${liveDrivers.filter((d) => d.driverType !== "restaurant_own").length}`}

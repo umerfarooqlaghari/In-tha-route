@@ -4,7 +4,7 @@ import { motion, useMotionValue, useSpring, useTransform } from "motion/react";
 import { ArrowRight, Clock3, Layers, MapPinned, ScanLine, ShieldCheck, Store } from "lucide-react";
 import Link from "next/link";
 
-import { LogoMark, Wordmark } from "./Logo";
+import { FullLogo, LogoMark, Wordmark } from "./Logo";
 import { RouteBackdrop } from "./RouteBackdrop";
 
 const ease = [0.22, 1, 0.36, 1] as const;
@@ -20,8 +20,8 @@ export function Welcome() {
   return (
     <main className="brand-gradient grain relative isolate flex min-h-dvh flex-col overflow-hidden text-white">
       <RouteBackdrop />
-      <div className="pointer-events-none absolute -top-40 -right-40 size-[38rem] rounded-full bg-crimson-700/40 blur-[120px]" />
-      <div className="pointer-events-none absolute -bottom-48 -left-40 size-[34rem] rounded-full bg-crimson-800/50 blur-[120px]" />
+      <div className="pointer-events-none absolute -top-40 -right-40 size-[38rem] rounded-full bg-grape-700/40 blur-[120px]" />
+      <div className="pointer-events-none absolute -bottom-48 -left-40 size-[34rem] rounded-full bg-grape-800/50 blur-[120px]" />
 
       <header className="relative z-10 mx-auto flex w-full max-w-7xl items-center justify-between px-5 pt-6 sm:px-8">
         <motion.div
@@ -52,7 +52,7 @@ export function Welcome() {
             transition={{ duration: 0.9, ease, delay: 0.1 }}
             className="mb-8 inline-block animate-float"
           >
-            <LogoMark className="size-24 drop-shadow-[0_20px_40px_rgb(0_0_0/0.55)] sm:size-28" />
+            <FullLogo className="h-28 drop-shadow-[0_20px_40px_rgb(0_0_0/0.45)] sm:h-36" />
           </motion.div>
 
           <motion.p
@@ -61,7 +61,7 @@ export function Welcome() {
             transition={{ duration: 0.7, ease, delay: 0.25 }}
             className="mb-4 text-xs font-bold tracking-[0.28em] text-road uppercase"
           >
-            In tha Kitchen · Delivery platform
+            Velogo · Delivery platform
           </motion.p>
 
           <h1 className="text-[2.6rem] leading-[1.02] font-extrabold tracking-[-0.035em] sm:text-6xl lg:text-7xl">
@@ -96,7 +96,7 @@ export function Welcome() {
             className="mt-6 max-w-lg text-base leading-relaxed text-white/70 sm:text-lg"
           >
             Dispatch, batch and track every delivery from kitchen to doorstep. Live prep timers, smart multi-drop runs and
-            clear pricing, synced with the In Tha Route app.
+            clear pricing, synced with the Velogo app.
           </motion.p>
 
           <motion.ul
@@ -147,7 +147,7 @@ export function Welcome() {
               eyebrow="Restaurants & shops"
               title="Merchant"
               body="Sign in to your merchant account, or create one in a minute to start sending orders."
-              accent="from-brand to-crimson-600"
+              accent="from-brand to-grape-600"
             />
           </div>
         </div>
@@ -159,7 +159,7 @@ export function Welcome() {
         transition={{ delay: 1.4 }}
         className="relative z-10 mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-2 px-5 pb-6 text-xs text-white/45 sm:px-8"
       >
-        <span>© In tha Kitchen Ltd</span>
+        <span>© Velogo</span>
         <span>Richmond · Twickenham · Isleworth · Teddington · Hounslow</span>
       </motion.footer>
     </main>
@@ -231,7 +231,7 @@ function RoleCard({
           <div className="relative flex items-start gap-5" style={{ transform: "translateZ(30px)" }}>
             <div
               className={`grid size-14 shrink-0 place-items-center rounded-2xl bg-gradient-to-br ${accent} ${
-                dark ? "text-crimson-800" : "text-white"
+                dark ? "text-grape-800" : "text-white"
               } shadow-lg transition-transform duration-500 group-hover:-rotate-6 group-hover:scale-110`}
             >
               {icon}
@@ -241,7 +241,7 @@ function RoleCard({
               <h2 className="mt-1 text-2xl font-extrabold tracking-tight">{title}</h2>
               <p className="mt-2 text-sm leading-relaxed text-white/65">{body}</p>
             </div>
-            <div className="mt-1 grid size-10 shrink-0 place-items-center rounded-full bg-white/10 ring-1 ring-white/15 transition-all duration-300 group-hover:bg-white group-hover:text-crimson-800">
+            <div className="mt-1 grid size-10 shrink-0 place-items-center rounded-full bg-white/10 ring-1 ring-white/15 transition-all duration-300 group-hover:bg-white group-hover:text-grape-800">
               <ArrowRight className="size-4 transition-transform duration-300 group-hover:translate-x-0.5" />
             </div>
           </div>

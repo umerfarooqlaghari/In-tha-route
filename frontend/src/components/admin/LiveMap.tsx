@@ -41,7 +41,7 @@ function pinHtml(p: MapPin) {
     </div>`;
   }
   return `<div style="width:30px;height:38px;position:relative">
-    <svg width="30" height="38" viewBox="0 0 30 38"><path d="M15 37s13-12.4 13-22A13 13 0 0 0 2 15c0 9.6 13 22 13 22z" fill="${p.color ?? "#E5484D"}" stroke="#fff" stroke-width="2.5"/></svg>
+    <svg width="30" height="38" viewBox="0 0 30 38"><path d="M15 37s13-12.4 13-22A13 13 0 0 0 2 15c0 9.6 13 22 13 22z" fill="${p.color ?? "#872CE3"}" stroke="#fff" stroke-width="2.5"/></svg>
     <span style="position:absolute;top:6px;left:0;right:0;text-align:center;color:#fff;font:700 11px/16px var(--font-sans)">${esc(p.label ?? "")}</span>
   </div>`;
 }

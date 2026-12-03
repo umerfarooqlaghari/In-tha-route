@@ -1,4 +1,4 @@
-# In Tha Route — Web portal
+# Velogo — Web portal
 
 Next.js web portal for the platform team (Administrator) and, in a later phase, merchants.
 It uses the same API as the mobile app (`backend/`), so the web panel and the app always show the same data.

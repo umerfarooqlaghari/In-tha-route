@@ -91,7 +91,7 @@ export function RouteBackdrop() {
             <circle r="7" fill="#fff" filter="url(#glow)">
               <animateMotion dur={`${14 + i * 4}s`} repeatCount="indefinite" path={d} begin={`${2 + i}s`} />
             </circle>
-            <circle r="16" fill="#E5484D" opacity="0.25">
+            <circle r="16" fill="#872CE3" opacity="0.25">
               <animateMotion dur={`${14 + i * 4}s`} repeatCount="indefinite" path={d} begin={`${2 + i}s`} />
             </circle>
           </g>
@@ -105,7 +105,7 @@ export function RouteBackdrop() {
             transition={{ delay: 2.3 + i * 0.12, type: "spring", stiffness: 260, damping: 14 }}
             style={{ transformOrigin: `${s.x}px ${s.y}px` }}
           >
-            <circle cx={s.x} cy={s.y} r="18" fill="#E5484D" opacity="0.18">
+            <circle cx={s.x} cy={s.y} r="18" fill="#872CE3" opacity="0.18">
               <animate attributeName="r" values="10;26;10" dur="3s" begin={`${i * 0.4}s`} repeatCount="indefinite" />
               <animate
                 attributeName="opacity"

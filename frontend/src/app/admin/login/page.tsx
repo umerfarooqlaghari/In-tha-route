@@ -15,7 +15,7 @@ export default function AdminLoginPage() {
           Run the whole <span className="text-road">route</span> from one screen.
         </>
       }
-      blurb="The same live data as the In Tha Route app. Whatever you change here shows on your phone, and the other way round."
+      blurb="The same live data as the Velogo app. Whatever you change here shows on your phone, and the other way round."
       points={[
         { icon: <Map className="size-4" />, title: "Live overview", body: "Fleet, merchants and drop-offs on one map." },
         {

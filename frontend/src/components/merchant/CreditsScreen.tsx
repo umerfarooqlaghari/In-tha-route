@@ -340,7 +340,7 @@ function BuyPanel({ credits }: { credits: CreditSummary }) {
         <Lock className="mt-0.5 size-3.5 shrink-0" />
         {credits.paymentsEnabled
           ? "You’ll pay on Stripe’s secure page, then come straight back here. Longer trips use a little more than the base fee."
-          : "Card payments aren’t switched on yet. Contact the In Tha Route team to add credits meanwhile."}
+          : "Card payments aren’t switched on yet. Contact the Velogo team to add credits meanwhile."}
       </p>
     </Card>
   );

@@ -33,7 +33,7 @@ export default function MerchantLoginPage() {
         redirectTo="/merchant"
         footer={
           <div className="rounded-2xl border border-line bg-surface-alt/60 p-4 text-center text-sm text-ink-2">
-            New to In Tha Route?{" "}
+            New to Velogo?{" "}
             <Link href="/merchant/signup" className="font-bold text-brand underline-offset-4 hover:underline">
               Create a merchant account
             </Link>

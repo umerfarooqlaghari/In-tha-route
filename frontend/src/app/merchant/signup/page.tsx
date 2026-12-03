@@ -15,7 +15,7 @@ export default function MerchantSignupPage() {
           Join the <span className="text-road">route</span>.
         </>
       }
-      blurb="Create your merchant account once and use it here and in the In Tha Route app."
+      blurb="Create your merchant account once and use it here and in the Velogo app."
       points={MERCHANT_POINTS}
     >
       <MerchantSignupForm />

@@ -14,8 +14,8 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "In Tha Route",
-    template: "%s · In Tha Route",
+    default: "Velogo",
+    template: "%s · Velogo",
   },
   description: "Live delivery dispatch for merchants and the platform team.",
 };

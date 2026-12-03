@@ -152,7 +152,7 @@ const AVATAR_TONES: Record<Tone, string> = {
   success: "from-emerald-400 to-emerald-600",
   warning: "from-amber-400 to-orange-500",
   info: "from-sky-400 to-blue-600",
-  brand: "from-rose-400 to-red-600",
+  brand: "from-grape-400 to-grape-700",
 };
 
 export function Avatar({ name, tone = "neutral", online }: { name: string; tone?: Tone; online?: boolean }) {
@@ -336,7 +336,7 @@ export function Modal({
           exit={{ opacity: 0 }}
         >
           <motion.div
-            className="absolute inset-0 bg-crimson-950/50 backdrop-blur-sm"
+            className="absolute inset-0 bg-grape-950/50 backdrop-blur-sm"
             onClick={onClose}
             aria-hidden
           />

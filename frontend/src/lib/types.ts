@@ -1,5 +1,5 @@
 /**
- * Shapes returned by the In Tha Route API. Kept in step with the mobile app
+ * Shapes returned by the Velogo API. Kept in step with the mobile app
  * (mobile/src/context/InThaRouteContext.tsx) so both clients read the same data.
  */
 export type UserRole = "restaurant" | "driver" | "admin";

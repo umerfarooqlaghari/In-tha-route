@@ -224,7 +224,7 @@ export function NewOrderScreen() {
               className="h-56 w-full"
               pins={[
                 { id: "p", kind: "restaurant", lat: pickup.latitude, lng: pickup.longitude, popup: [template.restaurantName] },
-                { id: "d", kind: "dropoff", lat: drop.latitude, lng: drop.longitude, color: "#E5484D", popup: [address, postcode] },
+                { id: "d", kind: "dropoff", lat: drop.latitude, lng: drop.longitude, color: "#872CE3", popup: [address, postcode] },
               ]}
             />
             <div className="flex items-center justify-between gap-3 px-5 py-4">

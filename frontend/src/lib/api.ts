@@ -1,7 +1,7 @@
 import type { AuthSession, AuthUser, RestaurantSignup } from "./types";
 
 /**
- * Base URL of the In Tha Route API (the same backend the mobile app uses).
+ * Base URL of the Velogo API (the same backend the mobile app uses).
  * Override with NEXT_PUBLIC_API_URL, e.g. http://localhost:5000 for a local backend.
  */
 export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "https://in-the-route-app.onrender.com").replace(
@@ -212,7 +212,7 @@ export function takeNotice(portal: Portal): string | null {
 }
 
 export const DISABLED_MESSAGE =
-  "This account has been disabled by In Tha Route. Contact support if you think this is a mistake.";
+  "This account has been disabled by Velogo. Contact support if you think this is a mistake.";
 
 /** The admin disabled this account: sign out here and say why on the sign-in page. */
 export function endDisabled(portal: Portal) {
