@@ -22,9 +22,9 @@ import { api } from '@/services/apiClient';
 
 const C = Brand.colors;
 
-// Charts use a lighter shade of the brand red, so large shapes stay easy on the eye.
-const ACCENT = '#F27D81';
-const ACCENT_SOFT = '#FCE1E2';
+// Charts, KPI icons and the driver split use the Velogo purple.
+const ACCENT = C.primary;
+const ACCENT_SOFT = C.primarySoft;
 
 if (Platform.OS === 'android') UIManager.setLayoutAnimationEnabledExperimental?.(true);
 
