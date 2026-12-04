@@ -11,6 +11,7 @@ function toConfig(row) {
     extraMileDriverPayoutGbp: Number(row.extra_mile_driver_payout_gbp),
     maxBatchSize: row.max_batch_size,
     steppedDriverPayoutsGbp: row.stepped_driver_payouts_gbp.map(Number),
+    driverPayoutPercents: row.driver_payout_percents.map(Number),
     maxPrepTimeWindowMinutes: row.max_prep_time_window_minutes,
     maxPickupRadiusMiles: Number(row.max_pickup_radius_miles),
     maxDropoffRadiusMiles: Number(row.max_dropoff_radius_miles),
@@ -65,13 +66,20 @@ async function customFeeOf(client, restaurantId) {
   return rows[0] && rows[0].custom_fee_gbp != null ? Number(rows[0].custom_fee_gbp) : null;
 }
 
+/** The driver's share (percent) of an order at this position in their run; the last share repeats. */
+function payoutPercentAt(config, batchPosition) {
+  const list = config.driverPayoutPercents;
+  const i = Math.max(0, Math.min((batchPosition || 1) - 1, list.length - 1));
+  return list[i] ?? 50;
+}
+
 /**
- * What one order costs the restaurant and pays the driver.
- * This is the same formula the mobile app used locally, moved to the server:
+ * What one order costs the restaurant and pays the driver:
  *  - own-driver orders carry no platform fee or payout;
- *  - the restaurant pays the base charge (or its own fee, if the admin set one) plus a per-mile
- *    surcharge beyond the base distance;
- *  - the driver is paid by the order's position in the batch, plus a per-mile surcharge.
+ *  - the restaurant pays the minimum delivery fee (or its own fee, if the admin set one), which
+ *    covers the base distance, plus a per-mile charge beyond it (£1.90 a mile = £0.19 per 0.1 mile);
+ *  - the driver gets a share of that charge by the order's position in their run
+ *    (80% of the 1st order, 75% of the 2nd, 70% of the 3rd, ...).
  */
 function calculateOrderFinancials(config, distanceMiles, batchPosition, dispatchType, customFeeGbp = null) {
   if (dispatchType === 'own_driver') {
@@ -81,29 +89,24 @@ function calculateOrderFinancials(config, distanceMiles, batchPosition, dispatch
   const restaurantFeeGbp = round2(
     feePerDelivery(config, customFeeGbp) + extraMiles * config.extraMileRestaurantChargeGbp
   );
-  const stepIndex = Math.max(
-    0,
-    Math.min(batchPosition - 1, config.steppedDriverPayoutsGbp.length - 1)
-  );
-  const baseDriverPay = config.steppedDriverPayoutsGbp[stepIndex] ?? 2.2;
-  const driverPayoutGbp = round2(baseDriverPay + extraMiles * config.extraMileDriverPayoutGbp);
+  const driverPayoutGbp = round2((restaurantFeeGbp * payoutPercentAt(config, batchPosition)) / 100);
   const platformMarginGbp = round2(restaurantFeeGbp - driverPayoutGbp);
   return { restaurantFeeGbp, driverPayoutGbp, platformMarginGbp };
 }
 
 /** The figures shown on the admin Pricing screen, computed here rather than in the app. */
 function buildSummary(config) {
-  const tiers = config.steppedDriverPayoutsGbp.slice(0, config.maxBatchSize).map((pay, i) => ({
-    position: i + 1,
-    driverPayGbp: pay,
-    platformKeepsGbp: round2(config.baseRestaurantChargeGbp - pay),
-  }));
+  // Figures for orders within the base distance, charged the minimum delivery fee.
+  const fee = config.baseRestaurantChargeGbp;
+  const tiers = Array.from({ length: config.maxBatchSize }, (_, i) => {
+    const percent = payoutPercentAt(config, i + 1);
+    const driverPayGbp = round2((fee * percent) / 100);
+    return { position: i + 1, percent, driverPayGbp, platformKeepsGbp: round2(fee - driverPayGbp) };
+  });
   const simulations = [];
   for (let n = 1; n <= config.maxBatchSize; n++) {
-    const restaurantsPayGbp = round2(n * config.baseRestaurantChargeGbp);
-    const driverEarnsGbp = round2(
-      config.steppedDriverPayoutsGbp.slice(0, n).reduce((s, v) => s + v, 0)
-    );
+    const restaurantsPayGbp = round2(n * fee);
+    const driverEarnsGbp = round2(tiers.slice(0, n).reduce((s, t) => s + t.driverPayGbp, 0));
     simulations.push({
       orders: n,
       restaurantsPayGbp,
@@ -130,6 +133,10 @@ async function updateConfig(partial, userId) {
         (v, i) => partial.steppedDriverPayoutsGbp[i] ?? v
       );
     }
+    if (partial.driverPayoutPercents) {
+      // A shorter list only replaces the leading positions.
+      next.driverPayoutPercents = current.driverPayoutPercents.map((v, i) => partial.driverPayoutPercents[i] ?? v);
+    }
     await client.query(
       `UPDATE pricing_config SET
          base_distance_miles = $1, base_restaurant_charge_gbp = $2,
@@ -137,7 +144,7 @@ async function updateConfig(partial, userId) {
          max_batch_size = $5, stepped_driver_payouts_gbp = $6,
          max_prep_time_window_minutes = $7, max_pickup_radius_miles = $8,
          offer_radius_miles = $10, no_distance_limit = $11, pool_window_seconds = $12,
-         max_dropoff_radius_miles = $13,
+         max_dropoff_radius_miles = $13, driver_payout_percents = $14,
          updated_by = $9, updated_at = now()
        WHERE id = 1`,
       [
@@ -154,6 +161,7 @@ async function updateConfig(partial, userId) {
         next.noDistanceLimit,
         next.poolWindowSeconds,
         next.maxDropoffRadiusMiles,
+        next.driverPayoutPercents,
       ]
     );
     // Orders in the pool now follow the new standard time straight away.

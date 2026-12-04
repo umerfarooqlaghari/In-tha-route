@@ -157,6 +157,9 @@ export interface CreditSummary {
   available: number;
   feePerDeliveryGbp: number;
   customFee: boolean;
+  /** The minimum fee covers this many miles; each 0.1 mile beyond adds extraPerTenthMileGbp. */
+  includedMiles: number;
+  extraPerTenthMileGbp: number;
   deliveriesLeft: number | null;
   addedCredits: number;
   usedCredits: number;
@@ -311,6 +314,8 @@ export interface AlgorithmConfig {
   extraMileDriverPayoutGbp: number;
   maxBatchSize: number;
   steppedDriverPayoutsGbp: number[];
+  /** Driver's share (%) of an order's charge by its place in the run: 80, 75, 70, ... */
+  driverPayoutPercents: number[];
   maxPrepTimeWindowMinutes: number;
   maxPickupRadiusMiles: number;
   /** Pool orders delivered within this many miles of each other can be one double or triple. */
@@ -323,7 +328,7 @@ export interface AlgorithmConfig {
 }
 
 export interface PricingSummary {
-  tiers: { position: number; driverPayGbp: number; platformKeepsGbp: number }[];
+  tiers: { position: number; percent: number; driverPayGbp: number; platformKeepsGbp: number }[];
   simulations: {
     orders: number;
     restaurantsPayGbp: number;

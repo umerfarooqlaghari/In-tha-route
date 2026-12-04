@@ -114,3 +114,8 @@ export const formatCountdown = (seconds: number) => {
   const s = seconds % 60;
   return `${m}:${s.toString().padStart(2, '0')}`;
 };
+
+/** A merchant's delivery charge in words: "£5.00 for the first 2 mi, then £0.19 per 0.1 mi". */
+export const feeRule = (c: { feePerDeliveryGbp: number; includedMiles?: number; extraPerTenthMileGbp?: number }) =>
+  `${formatGbp(c.feePerDeliveryGbp)} for the first ${c.includedMiles ?? 2} mi` +
+  ((c.extraPerTenthMileGbp ?? 0) > 0 ? `, then ${formatGbp(c.extraPerTenthMileGbp ?? 0)} per 0.1 mi` : '');

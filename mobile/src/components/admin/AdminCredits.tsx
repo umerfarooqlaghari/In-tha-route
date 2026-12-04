@@ -24,7 +24,7 @@ export const isLowOnCredits = (r: RestaurantPartner) =>
 /** Sets a merchant's own per-delivery fee, or puts them back on the standard fee. */
 export function FeeSheet({ merchant, onClose }: { merchant: RestaurantPartner | null; onClose: () => void }) {
   return (
-    <Sheet visible={!!merchant} onClose={onClose} title="Delivery fee">
+    <Sheet visible={!!merchant} onClose={onClose} title="Minimum delivery fee">
       {merchant && <FeeForm key={merchant.id} merchant={merchant} onDone={onClose} />}
     </Sheet>
   );
@@ -50,7 +50,7 @@ function FeeForm({ merchant, onDone }: { merchant: RestaurantPartner; onDone: ()
   return (
     <View style={styles.gap14}>
       <Text style={styles.muted}>
-        {`What ${shortName(merchant.name)} is charged per platform delivery, in credits.`}
+        {`What ${shortName(merchant.name)} is charged for a platform delivery within the included distance, in credits. Longer trips add the per-mile charge.`}
       </Text>
       <View style={styles.summary}>
         <View style={styles.rowBetween}>
@@ -66,7 +66,7 @@ function FeeForm({ merchant, onDone }: { merchant: RestaurantPartner; onDone: ()
         </View>
       </View>
       <Field
-        label="Custom fee per delivery (£)"
+        label="Custom minimum delivery fee (£)"
         keyboardType="decimal-pad"
         placeholder={standard.toFixed(2)}
         value={value}
@@ -288,12 +288,12 @@ export function CreditsAdminScreen({ syncBar }: { syncBar: React.ReactNode }) {
                     {r.isActive === false && <Badge label="Disabled" tone="primary" />}
                   </View>
                   <Text style={styles.muted} numberOfLines={1}>
-                    {`${formatGbp(r.feePerDeliveryGbp ?? 0)}/delivery${r.customFeeGbp != null ? ' · custom' : ''}`}
+                    {`${formatGbp(r.feePerDeliveryGbp ?? 0)} min fee${r.customFeeGbp != null ? ' · custom' : ''}`}
                   </Text>
                 </View>
                 <View style={styles.right}>
                   <Text style={[styles.big, isLow && { color: C.primary }]}>{(c?.available ?? 0).toFixed(2)}</Text>
-                  <Text style={styles.muted}>{c?.deliveriesLeft == null ? 'available' : `≈ ${c.deliveriesLeft} deliveries`}</Text>
+                  <Text style={styles.muted}>available</Text>
                 </View>
               </View>
               <View style={styles.miniRow}>

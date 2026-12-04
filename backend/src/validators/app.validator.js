@@ -100,6 +100,10 @@ const pricingSchema = z
       .array(z.number().min(0.5, 'Driver pay must be at least £0.50.').max(8, 'Driver pay must be at most £8.00.'))
       .min(1)
       .max(8),
+    driverPayoutPercents: z
+      .array(z.number().min(10, 'Driver share must be at least 10%.').max(100, 'Driver share must be at most 100%.'))
+      .min(1)
+      .max(8),
     maxPrepTimeWindowMinutes: z.number().int().min(1).max(120),
     maxPickupRadiusMiles: z.number().min(0).max(20),
     maxDropoffRadiusMiles: z.number().min(0).max(20),

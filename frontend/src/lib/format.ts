@@ -64,3 +64,8 @@ export function formatPoolTime(seconds: number) {
   if (!m) return `${s} s`;
   return s ? `${m} min ${s} s` : `${m} min`;
 }
+
+/** A merchant's delivery charge in words: "£5.00 for the first 2 mi, then £0.19 per 0.1 mi". */
+export const feeRule = (c: { feePerDeliveryGbp: number; includedMiles?: number; extraPerTenthMileGbp?: number }) =>
+  `${formatGbp(c.feePerDeliveryGbp)} for the first ${c.includedMiles ?? 2} mi` +
+  ((c.extraPerTenthMileGbp ?? 0) > 0 ? `, then ${formatGbp(c.extraPerTenthMileGbp ?? 0)} per 0.1 mi` : "");

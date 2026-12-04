@@ -22,7 +22,7 @@ import { LiveMap } from "@/components/admin/LiveMap";
 import { Avatar, Button, Card, Segmented } from "@/components/ui";
 import { Field } from "@/components/ui/field";
 import { ApiError, errorMessage } from "@/lib/api";
-import { cn, formatCountdown, formatGbp, VEHICLE_SHORT } from "@/lib/format";
+import { cn, feeRule, formatCountdown, formatGbp, VEHICLE_SHORT } from "@/lib/format";
 import { pinFor } from "@/lib/geo";
 import { useMerchant, type Dispatch } from "@/lib/merchant-store";
 import type { DriverPolicy, LiveOrder, ReceiptTemplate } from "@/lib/types";
@@ -564,9 +564,9 @@ function ScanStep({
                 {credits.available.toFixed(2)}
               </p>
               <p className="mt-1 text-sm text-ink-3">
-                {credits.deliveriesLeft == null
-                  ? "Platform deliveries are free right now."
-                  : `≈ ${credits.deliveriesLeft} platform ${credits.deliveriesLeft === 1 ? "delivery" : "deliveries"} at ${formatGbp(credits.feePerDeliveryGbp)} each`}
+                {credits.feePerDeliveryGbp > 0
+                  ? `Platform deliveries: ${feeRule(credits)}.`
+                  : "Platform deliveries are free right now."}
               </p>
               {low && (
                 <p className="mt-3 flex items-start gap-2 rounded-xl bg-brand-soft p-3 text-[13px] text-ink">

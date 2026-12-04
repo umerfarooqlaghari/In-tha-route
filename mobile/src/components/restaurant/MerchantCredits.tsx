@@ -4,7 +4,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 
 import { CreditActivityRow } from '@/components/CreditActivity';
 import { Badge, Card, Divider, EmptyState, Screen, SectionLabel } from '@/components/ui';
-import { Brand, formatGbp } from '@/constants/brand';
+import { Brand, feeRule, formatGbp } from '@/constants/brand';
 import { CreditSummary, CreditTransaction, useInThaRoute } from '@/context/InThaRouteContext';
 import { api } from '@/services/apiClient';
 
@@ -109,9 +109,7 @@ export function CreditsScreen() {
           {credits.available.toFixed(2)}
         </Text>
         <Text style={styles.heroSub}>
-          {credits.deliveriesLeft == null
-            ? 'Platform deliveries are free right now.'
-            : `≈ ${credits.deliveriesLeft} ${credits.deliveriesLeft === 1 ? 'delivery' : 'deliveries'} left at ${formatGbp(fee)} each`}
+          {fee > 0 ? `Platform deliveries: ${feeRule(credits)}.` : 'Platform deliveries are free right now.'}
         </Text>
         {low && (
           <View style={styles.heroWarn}>
@@ -127,7 +125,7 @@ export function CreditsScreen() {
           <Mini label="Used" value={`−${credits.usedCredits.toFixed(2)}`} />
           <Mini label="Balance" value={credits.balance.toFixed(2)} />
           <Mini label="Held for live orders" value={credits.held.toFixed(2)} />
-          <Mini label="Fee per delivery" value={formatGbp(fee)} badge={credits.customFee ? 'Your rate' : undefined} />
+          <Mini label="Minimum delivery fee" value={formatGbp(fee)} badge={credits.customFee ? 'Your rate' : undefined} />
           <Mini label="Deliveries charged" value={String(credits.deliveriesCharged)} />
         </View>
         {credits.paidGbp > 0 && (
@@ -153,7 +151,7 @@ export function CreditsScreen() {
         <Rule
           icon="bicycle-outline"
           color={C.primary}
-          text={`Each platform delivery uses ${formatGbp(fee)} in credits, taken when it’s delivered.`}
+          text={`Each platform delivery uses ${feeRule(credits)} in credits, taken when it’s delivered.`}
         />
         <Rule
           icon="shield-checkmark-outline"

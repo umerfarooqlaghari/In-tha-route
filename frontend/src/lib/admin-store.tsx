@@ -35,7 +35,7 @@ interface AdminState {
   /** When a driver's document runs out (YYYY-MM-DD); null clears it. */
   setDocumentExpiry: (documentId: string, expiresOn: string | null) => Promise<boolean>;
   updateAlgorithm: (partial: Partial<AlgorithmConfig>) => Promise<boolean>;
-  updateSteppedPayoutAt: (index: number, amountGbp: number) => Promise<boolean>;
+  updatePayoutPercentAt: (index: number, percent: number) => Promise<boolean>;
   /** A merchant's own per-delivery fee; null goes back to the standard fee. */
   updateMerchantFee: (restaurantId: string, feeGbp: number | null) => Promise<boolean>;
   /** Disable (signed out everywhere, can't sign in) or enable a merchant account. */
@@ -171,10 +171,11 @@ export function AdminProvider({ user, children }: { user: AuthUser; children: Re
     return ok;
   };
 
-  const updateSteppedPayoutAt = (index: number, amountGbp: number) => {
-    const steps = [...(state.data?.algorithm.steppedDriverPayoutsGbp ?? [])];
-    steps[index] = Number(Math.max(0.5, amountGbp).toFixed(2));
-    return updateAlgorithm({ steppedDriverPayoutsGbp: steps });
+  /** Driver's share (%) of an order at this place in the run. */
+  const updatePayoutPercentAt = (index: number, percent: number) => {
+    const steps = [...(state.data?.algorithm.driverPayoutPercents ?? [])];
+    steps[index] = Math.max(10, Math.min(100, Math.round(percent)));
+    return updateAlgorithm({ driverPayoutPercents: steps });
   };
 
   const value: AdminState = {
@@ -200,7 +201,7 @@ export function AdminProvider({ user, children }: { user: AuthUser; children: Re
     rejectDriver: (id, reason) =>
       attempt("POST", `/api/admin/drivers/${id}/reject`, reason ? { reason } : {}, "Driver rejected"),
     updateAlgorithm,
-    updateSteppedPayoutAt,
+    updatePayoutPercentAt,
     updateMerchantFee: (id, fee) =>
       attempt("PATCH", `/api/admin/restaurants/${id}/fee`, { customFeeGbp: fee }, fee == null ? "Back to the standard fee" : "Merchant fee saved"),
     setMerchantActive: (id, active) =>

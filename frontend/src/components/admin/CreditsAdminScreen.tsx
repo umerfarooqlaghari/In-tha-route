@@ -159,12 +159,12 @@ export function CreditsAdminScreen() {
                           {r.isActive === false && <Badge tone="brand">Disabled</Badge>}
                         </p>
                         <p className="text-xs text-ink-3">
-                          {formatGbp(r.feePerDeliveryGbp ?? 0)}/delivery{r.customFeeGbp != null ? " · custom" : ""}
+                          {formatGbp(r.feePerDeliveryGbp ?? 0)} min fee{r.customFeeGbp != null ? " · custom" : ""}
                         </p>
                       </td>
                       <td className="px-3 py-3 text-right">
                         <p className={cn("font-extrabold tabular", isLow ? "text-brand" : "text-ink")}>{(c?.available ?? 0).toFixed(2)}</p>
-                        <p className="text-xs text-ink-3">{c?.deliveriesLeft == null ? "—" : `≈ ${c.deliveriesLeft} deliveries`}</p>
+                        <p className="text-xs text-ink-3">available</p>
                       </td>
                       <td className="px-3 py-3 text-right font-semibold text-ink-2 tabular">{(c?.purchasedCredits ?? 0).toFixed(2)}</td>
                       <td className="px-3 py-3 text-right font-semibold text-ink-2 tabular">{(c?.usedCredits ?? 0).toFixed(2)}</td>

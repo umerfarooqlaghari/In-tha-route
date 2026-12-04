@@ -10,12 +10,12 @@ import { formatGbp, formatPoolTime, ORDINALS } from "@/lib/format";
 import type { AlgorithmConfig } from "@/lib/types";
 
 type NudgeKey =
-  | "baseDistanceMiles" | "extraMileRestaurantChargeGbp" | "extraMileDriverPayoutGbp" | "offerRadiusMiles"
+  | "baseDistanceMiles" | "extraMileRestaurantChargeGbp" | "offerRadiusMiles"
   | "maxPrepTimeWindowMinutes" | "maxPickupRadiusMiles" | "maxDropoffRadiusMiles";
 
 /** Same settings, steps and limits as the app's Pricing screen. */
 export function PricingScreen() {
-  const { data, updateAlgorithm, updateSteppedPayoutAt } = useAdmin();
+  const { data, updateAlgorithm, updatePayoutPercentAt } = useAdmin();
   const [picked, setSize] = useState("2");
   const algorithm = data?.algorithm;
   // Never simulate more orders than a driver may hold.
@@ -50,11 +50,20 @@ export function PricingScreen() {
     updateAlgorithm({ maxBatchSize: next });
     if (n > next) setSize(String(next));
   };
-  const setTier = (i: number, delta: number) =>
-    updateSteppedPayoutAt(i, Math.max(1, Math.min(8, +(algorithm.steppedDriverPayoutsGbp[i] + delta).toFixed(2))));
+  const percents = algorithm.driverPayoutPercents ?? [];
+  const setTier = (i: number, delta: number) => updatePayoutPercentAt(i, (percents[i] ?? 50) + delta);
 
-  const tiers = algorithm.steppedDriverPayoutsGbp.slice(0, algorithm.maxBatchSize);
-  const tierMax = Math.max(algorithm.baseRestaurantChargeGbp, ...tiers);
+  // Pay per place, for an order within the included distance (charged the minimum fee).
+  const fee = algorithm.baseRestaurantChargeGbp;
+  const tiers = Array.from({ length: algorithm.maxBatchSize }, (_, i) => {
+    const percent = percents[Math.min(i, percents.length - 1)] ?? 50;
+    return summary?.tiers[i]?.driverPayGbp ?? +((fee * percent) / 100).toFixed(2);
+  });
+  const tierMax = Math.max(fee, ...tiers);
+  // The extra charge is stored per mile; the admin sets it per 0.1 mile.
+  const perTenth = +(algorithm.extraMileRestaurantChargeGbp / 10).toFixed(2);
+  const setPerTenth = (delta: number) =>
+    updateAlgorithm({ extraMileRestaurantChargeGbp: Math.max(0, Math.min(10, +((perTenth + delta) * 10).toFixed(2))) });
 
   return (
     <div className="grid items-start gap-6 xl:grid-cols-[1.1fr_1fr]">
@@ -109,7 +118,7 @@ export function PricingScreen() {
 
         {/* Tier chart */}
         <Card delay={0.08}>
-          <CardHeader title="Pay per order in a run" subtitle="What the driver gets vs what you keep, per order position" />
+          <CardHeader title="Pay per order in a run" subtitle="Driver's share vs what you keep, for an order at the minimum fee" />
           <div className="flex h-56 items-end gap-3 p-6">
             {tiers.map((pay, i) => {
               const keep = summary?.tiers[i]?.platformKeepsGbp ?? algorithm.baseRestaurantChargeGbp - pay;
@@ -141,10 +150,10 @@ export function PricingScreen() {
 
       <div className="space-y-6">
         <Section icon={<Route className="size-4" />} title="Rates" delay={0.05}>
-          <SettingRow title="Merchant fee" sub="Per order">
-            <Stepper name="Merchant fee" value={formatGbp(algorithm.baseRestaurantChargeGbp)} onDecrement={() => setFee(-0.25)} onIncrement={() => setFee(0.25)} />
+          <SettingRow title="Minimum delivery fee" sub="What every platform order costs at least">
+            <Stepper name="Minimum delivery fee" value={formatGbp(algorithm.baseRestaurantChargeGbp)} onDecrement={() => setFee(-0.25)} onIncrement={() => setFee(0.25)} />
           </SettingRow>
-          <SettingRow title="Included distance" sub="Covered by the fee">
+          <SettingRow title="Included distance" sub="Covered by the minimum fee">
             <Stepper
               name="Included distance"
               value={`${algorithm.baseDistanceMiles} mi`}
@@ -152,21 +161,8 @@ export function PricingScreen() {
               onIncrement={() => nudge("baseDistanceMiles", 0.5, 0.5, 20)}
             />
           </SettingRow>
-          <SettingRow title="Extra mile · merchant" sub="Charged per mile beyond">
-            <Stepper
-              name="Extra mile merchant"
-              value={formatGbp(algorithm.extraMileRestaurantChargeGbp)}
-              onDecrement={() => nudge("extraMileRestaurantChargeGbp", -0.05, 0, 10)}
-              onIncrement={() => nudge("extraMileRestaurantChargeGbp", 0.05, 0, 10)}
-            />
-          </SettingRow>
-          <SettingRow title="Extra mile · driver" sub="Paid per mile beyond">
-            <Stepper
-              name="Extra mile driver"
-              value={formatGbp(algorithm.extraMileDriverPayoutGbp)}
-              onDecrement={() => nudge("extraMileDriverPayoutGbp", -0.05, 0, 10)}
-              onIncrement={() => nudge("extraMileDriverPayoutGbp", 0.05, 0, 10)}
-            />
+          <SettingRow title="Extra distance" sub={`Charged per 0.1 mi beyond · ${formatGbp(algorithm.extraMileRestaurantChargeGbp)} a mile`}>
+            <Stepper name="Extra distance" value={`${formatGbp(perTenth)} / 0.1 mi`} onDecrement={() => setPerTenth(-0.01)} onIncrement={() => setPerTenth(0.01)} />
           </SettingRow>
         </Section>
 
@@ -236,20 +232,26 @@ export function PricingScreen() {
         </Section>
 
         <Section icon={<Layers className="size-4" />} title="Driver pay per order" delay={0.15}>
+          <p className="pt-2 text-[13px] text-ink-3">
+            The driver gets a share of what the merchant pays for each order, distance included, by the order&rsquo;s place in their run.
+          </p>
           {tiers.map((pay, i) => (
             <SettingRow
               key={i}
               title={`${ORDINALS[i]} order`}
               sub={
                 <>
-                  You keep{" "}
-                  <span className="font-semibold text-success">
-                    {formatGbp(summary?.tiers[i]?.platformKeepsGbp ?? algorithm.baseRestaurantChargeGbp - pay)}
-                  </span>
+                  {formatGbp(pay)} of {formatGbp(fee)} · you keep{" "}
+                  <span className="font-semibold text-success">{formatGbp(summary?.tiers[i]?.platformKeepsGbp ?? fee - pay)}</span>
                 </>
               }
             >
-              <Stepper name={`${ORDINALS[i]} order pay`} value={formatGbp(pay)} onDecrement={() => setTier(i, -0.1)} onIncrement={() => setTier(i, 0.1)} />
+              <Stepper
+                name={`${ORDINALS[i]} order share`}
+                value={`${percents[Math.min(i, percents.length - 1)] ?? 50}%`}
+                onDecrement={() => setTier(i, -1)}
+                onIncrement={() => setTier(i, 1)}
+              />
             </SettingRow>
           ))}
         </Section>

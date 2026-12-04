@@ -937,7 +937,7 @@ function Detail({
 /* ========================================================================== */
 
 function PricingScreen() {
-  const { algorithm, pricingSummary, updateAlgorithmConfig, updateSteppedPayoutAt } = useInThaRoute();
+  const { algorithm, pricingSummary, updateAlgorithmConfig, updatePayoutPercentAt } = useInThaRoute();
   const [size, setSize] = useState('2');
   const n = Number(size);
 
@@ -959,7 +959,7 @@ function PricingScreen() {
   // Keeps a setting inside the limits the server accepts, rounded to pennies / tenths.
   const nudge = (
     key:
-      | 'baseDistanceMiles' | 'extraMileRestaurantChargeGbp' | 'extraMileDriverPayoutGbp' | 'offerRadiusMiles'
+      | 'baseDistanceMiles' | 'extraMileRestaurantChargeGbp' | 'offerRadiusMiles'
       | 'maxPrepTimeWindowMinutes' | 'maxPickupRadiusMiles' | 'maxDropoffRadiusMiles',
     delta: number, min: number, max: number) =>
     updateAlgorithmConfig({ [key]: Math.max(min, Math.min(max, +(algorithm[key] + delta).toFixed(2))) });
@@ -968,16 +968,26 @@ function PricingScreen() {
     updateAlgorithmConfig({ maxBatchSize: next });
     if (n > next) setSize(String(next));
   };
-  const setTier = (i: number, delta: number) =>
-    updateSteppedPayoutAt(i, Math.max(1, Math.min(8, +(algorithm.steppedDriverPayoutsGbp[i] + delta).toFixed(2))));
+  const percents = algorithm.driverPayoutPercents ?? [];
+  const percentAt = (i: number) => percents[Math.min(i, percents.length - 1)] ?? 50;
+  const setTier = (i: number, delta: number) => updatePayoutPercentAt(i, percentAt(i) + delta);
+  // The extra charge is stored per mile; the admin sets it per 0.1 mile.
+  const perTenth = +(algorithm.extraMileRestaurantChargeGbp / 10).toFixed(2);
+  const setPerTenth = (delta: number) =>
+    updateAlgorithmConfig({ extraMileRestaurantChargeGbp: Math.max(0, Math.min(10, +((perTenth + delta) * 10).toFixed(2))) });
 
   const sizeOptions = Array.from({ length: algorithm.maxBatchSize }, (_, i) => ({
     value: String(i + 1),
     label: `${i + 1}`,
   }));
 
-  const tiers = algorithm.steppedDriverPayoutsGbp.slice(0, algorithm.maxBatchSize);
-  const keepAt = (i: number) => pricingSummary?.tiers[i]?.platformKeepsGbp ?? algorithm.baseRestaurantChargeGbp - tiers[i];
+  // Pay per place for an order within the included distance (charged the minimum fee).
+  const fee = algorithm.baseRestaurantChargeGbp;
+  const tiers = Array.from(
+    { length: algorithm.maxBatchSize },
+    (_, i) => pricingSummary?.tiers[i]?.driverPayGbp ?? +((fee * percentAt(i)) / 100).toFixed(2)
+  );
+  const keepAt = (i: number) => pricingSummary?.tiers[i]?.platformKeepsGbp ?? fee - tiers[i];
   const tierMax = Math.max(0.01, ...tiers.map((pay, i) => pay + Math.max(0, keepAt(i))));
 
   return (
@@ -1021,11 +1031,11 @@ function PricingScreen() {
       <Card>
         <View style={styles.settingRow}>
           <View style={styles.flexText}>
-            <Text style={styles.cardTitle}>Merchant fee</Text>
-            <Text style={styles.muted}>Per order</Text>
+            <Text style={styles.cardTitle}>Minimum delivery fee</Text>
+            <Text style={styles.muted}>What every platform order costs at least</Text>
           </View>
           <Stepper
-            name="Merchant fee"
+            name="Minimum delivery fee"
             value={formatGbp(algorithm.baseRestaurantChargeGbp)}
             onDecrement={() => setFee(-0.25)}
             onIncrement={() => setFee(0.25)}
@@ -1035,7 +1045,7 @@ function PricingScreen() {
         <View style={styles.settingRow}>
           <View style={styles.flexText}>
             <Text style={styles.cardTitle}>Included distance</Text>
-            <Text style={styles.muted}>Covered by the fee</Text>
+            <Text style={styles.muted}>Covered by the minimum fee</Text>
           </View>
           <Stepper
             name="Included distance"
@@ -1047,27 +1057,14 @@ function PricingScreen() {
         <Divider />
         <View style={styles.settingRow}>
           <View style={styles.flexText}>
-            <Text style={styles.cardTitle}>Extra mile · merchant</Text>
-            <Text style={styles.muted}>Charged per mile beyond</Text>
+            <Text style={styles.cardTitle}>Extra distance</Text>
+            <Text style={styles.muted}>{`Per 0.1 mi beyond · ${formatGbp(algorithm.extraMileRestaurantChargeGbp)} a mile`}</Text>
           </View>
           <Stepper
-            name="Extra mile merchant"
-            value={formatGbp(algorithm.extraMileRestaurantChargeGbp)}
-            onDecrement={() => nudge('extraMileRestaurantChargeGbp', -0.05, 0, 10)}
-            onIncrement={() => nudge('extraMileRestaurantChargeGbp', 0.05, 0, 10)}
-          />
-        </View>
-        <Divider />
-        <View style={styles.settingRow}>
-          <View style={styles.flexText}>
-            <Text style={styles.cardTitle}>Extra mile · driver</Text>
-            <Text style={styles.muted}>Paid per mile beyond</Text>
-          </View>
-          <Stepper
-            name="Extra mile driver"
-            value={formatGbp(algorithm.extraMileDriverPayoutGbp)}
-            onDecrement={() => nudge('extraMileDriverPayoutGbp', -0.05, 0, 10)}
-            onIncrement={() => nudge('extraMileDriverPayoutGbp', 0.05, 0, 10)}
+            name="Extra distance"
+            value={`${formatGbp(perTenth)}/0.1mi`}
+            onDecrement={() => setPerTenth(-0.01)}
+            onIncrement={() => setPerTenth(0.01)}
           />
         </View>
       </Card>
@@ -1210,21 +1207,24 @@ function PricingScreen() {
 
       <SectionLabel>Driver pay per order</SectionLabel>
       <Card>
+        <Text style={styles.muted}>
+          The driver gets a share of what the merchant pays for each order, distance included, by the order’s place in their run.
+        </Text>
         {tiers.map((pay, i) => (
           <View key={i} style={styles.gap12}>
-            {i > 0 && <Divider />}
+            <Divider />
             <View style={styles.settingRow}>
               <View style={styles.flexText}>
                 <Text style={styles.cardTitle}>{ORDINALS[i]} order</Text>
                 <Text style={styles.muted} numberOfLines={1}>
-                  You keep {formatGbp(keepAt(i))}
+                  {`${formatGbp(pay)} of ${formatGbp(fee)} · you keep ${formatGbp(keepAt(i))}`}
                 </Text>
               </View>
               <Stepper
-                name={`${ORDINALS[i]} order pay`}
-                value={formatGbp(pay)}
-                onDecrement={() => setTier(i, -0.1)}
-                onIncrement={() => setTier(i, 0.1)}
+                name={`${ORDINALS[i]} order share`}
+                value={`${percentAt(i)}%`}
+                onDecrement={() => setTier(i, -1)}
+                onIncrement={() => setTier(i, 1)}
               />
             </View>
           </View>
@@ -1837,7 +1837,7 @@ function RestaurantsScreen() {
                 {(r.credits?.available ?? 0).toFixed(2)}
               </Text>
               <Text style={styles.muted} numberOfLines={1}>
-                {`${r.credits?.deliveriesLeft == null ? '—' : `≈ ${r.credits.deliveriesLeft} left`} · ${(r.credits?.usedCredits ?? 0).toFixed(0)} used`}
+                {`available · ${(r.credits?.usedCredits ?? 0).toFixed(0)} used`}
               </Text>
             </Pressable>
           </View>

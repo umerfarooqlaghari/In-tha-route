@@ -191,7 +191,7 @@ export function MerchantsScreen() {
                       <Coins className="size-4 text-road" /> {(r.credits?.available ?? 0).toFixed(2)}
                     </p>
                     <p className="text-[12px] font-semibold text-ink-3">
-                      {r.credits?.deliveriesLeft == null ? "—" : `≈ ${r.credits.deliveriesLeft} deliveries`} · {(r.credits?.usedCredits ?? 0).toFixed(0)} used
+                      available · {(r.credits?.usedCredits ?? 0).toFixed(0)} used
                     </p>
                   </button>
                 </div>

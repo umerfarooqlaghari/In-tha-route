@@ -22,11 +22,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatedNumber, Badge, Button, Card, CardHeader, EmptyState, Skeleton } from "@/components/ui";
 import { useToast } from "@/components/ui/toast";
 import { api, errorMessage } from "@/lib/api";
-import { cn, formatGbp } from "@/lib/format";
+import { cn, feeRule, formatGbp } from "@/lib/format";
 import { useMerchant } from "@/lib/merchant-store";
 import type { CreditKind, CreditSummary, CreditTransaction } from "@/lib/types";
 
-const deliveriesFor = (amount: number, fee: number) => (fee > 0 ? Math.floor((amount + 1e-9) / fee) : null);
 
 export const KIND_META: Record<CreditKind, { label: string; icon: React.ReactNode; tone: string }> = {
   purchase: { label: "Card payment", icon: <CreditCard className="size-4" />, tone: "bg-success-soft text-success" },
@@ -114,14 +113,7 @@ export function CreditsScreen() {
                 <AnimatedNumber value={credits.available} format={(n) => n.toFixed(2)} />
               </p>
               <p className="mt-2 text-white/80">
-                {credits.deliveriesLeft == null ? (
-                  "Platform deliveries are free right now."
-                ) : (
-                  <>
-                    ≈ <span className="font-bold text-white">{credits.deliveriesLeft}</span> platform{" "}
-                    {credits.deliveriesLeft === 1 ? "delivery" : "deliveries"} left at {formatGbp(fee)} each
-                  </>
-                )}
+                {fee > 0 ? `Platform deliveries: ${feeRule(credits)}.` : "Platform deliveries are free right now."}
               </p>
               {low && (
                 <p className="mt-4 inline-flex items-center gap-2 rounded-full bg-white px-3 py-1.5 text-xs font-bold text-brand">
@@ -132,7 +124,7 @@ export function CreditsScreen() {
             <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-2 2xl:grid-cols-4">
               <Mini label="Balance" value={credits.balance.toFixed(2)} />
               <Mini label="Held for live orders" value={credits.held.toFixed(2)} />
-              <Mini label="Fee per delivery" value={formatGbp(fee)} badge={credits.customFee ? "Your rate" : undefined} />
+              <Mini label="Minimum delivery fee" value={formatGbp(fee)} badge={credits.customFee ? "Your rate" : undefined} />
               <Mini label="Deliveries charged" value={String(credits.deliveriesCharged)} />
             </div>
           </Card>
@@ -141,7 +133,7 @@ export function CreditsScreen() {
             <p className="font-bold text-ink">How credits work</p>
             <ul className="mt-3 grid gap-3 text-sm text-ink-2 sm:grid-cols-3 xl:grid-cols-1 2xl:grid-cols-3">
               <li className="flex gap-2"><Coins className="mt-0.5 size-4 shrink-0 text-road" /> 1 credit = £1. £100 buys 100 credits.</li>
-              <li className="flex gap-2"><Truck className="mt-0.5 size-4 shrink-0 text-brand" /> Each platform delivery uses {formatGbp(fee)} in credits, taken when it’s delivered.</li>
+              <li className="flex gap-2"><Truck className="mt-0.5 size-4 shrink-0 text-brand" /> Each platform delivery uses {feeRule(credits)} in credits, taken when it’s delivered.</li>
               <li className="flex gap-2"><ShieldCheck className="mt-0.5 size-4 shrink-0 text-success" /> Orders for your own drivers and cancelled orders don’t use credits, but with no credits left you can’t post any order.</li>
             </ul>
           </Card>
@@ -213,7 +205,6 @@ function Mini({ label, value, badge }: { label: string; value: string; badge?: s
 }
 
 function BuyPanel({ credits }: { credits: CreditSummary }) {
-  const fee = credits.feePerDeliveryGbp;
   const packs = credits.packsGbp.length ? credits.packsGbp : [50, 100, 200, 500];
   const [pack, setPack] = useState<number | "custom">(packs.includes(100) ? 100 : packs[0]);
   const [custom, setCustom] = useState("");
@@ -230,7 +221,6 @@ function BuyPanel({ credits }: { credits: CreditSummary }) {
     return null;
   }, [pack, custom, amount, credits]);
   const valid = Number.isFinite(amount) && amount >= credits.minPurchaseGbp && amount <= credits.maxPurchaseGbp && !customError;
-  const deliveries = valid ? deliveriesFor(amount, fee) : null;
 
   const pay = async () => {
     if (!valid || busy || !credits.paymentsEnabled) return;
@@ -254,12 +244,11 @@ function BuyPanel({ credits }: { credits: CreditSummary }) {
         <Sparkles className="size-5 text-road" /> Buy credits
       </p>
       <p className="mt-1 text-sm text-ink-3">
-        Your rate is {formatGbp(fee)} per platform delivery{credits.customFee ? ", set for your account" : ""}.
+        The delivery fee depends on the trip: {feeRule(credits)}{credits.customFee ? " (your own rate)" : ""}.
       </p>
 
       <div className="mt-5 grid grid-cols-2 gap-3">
         {packs.map((p) => {
-          const n = deliveriesFor(p, fee);
           const active = pack === p;
           return (
             <button
@@ -277,7 +266,6 @@ function BuyPanel({ credits }: { credits: CreditSummary }) {
               )}
               <span className="block text-2xl font-extrabold text-ink tabular">£{p}</span>
               <span className="block text-xs font-semibold text-ink-2">{p} credits</span>
-              <span className="mt-2 block text-xs text-ink-3">{n == null ? "—" : `≈ ${n} ${n === 1 ? "delivery" : "deliveries"}`}</span>
             </button>
           );
         })}
@@ -318,10 +306,6 @@ function BuyPanel({ credits }: { credits: CreditSummary }) {
           <span className="text-ink-3">Credits added</span>
           <span className="font-bold text-ink tabular">{valid ? amount.toFixed(2) : "—"}</span>
         </div>
-        <div className="flex justify-between border-t border-line pt-2">
-          <span className="text-ink-3">Platform deliveries</span>
-          <span className="font-extrabold text-brand tabular">{deliveries == null ? "—" : `≈ ${deliveries}`}</span>
-        </div>
       </div>
 
       {error && <p className="mt-3 rounded-2xl bg-brand-soft p-3 text-sm font-medium text-brand">{error}</p>}
@@ -339,7 +323,7 @@ function BuyPanel({ credits }: { credits: CreditSummary }) {
       <p className="mt-3 flex items-start gap-2 text-xs text-ink-3">
         <Lock className="mt-0.5 size-3.5 shrink-0" />
         {credits.paymentsEnabled
-          ? "You’ll pay on Stripe’s secure page, then come straight back here. Longer trips use a little more than the base fee."
+          ? "You’ll pay on Stripe’s secure page, then come straight back here. Longer trips use more than the minimum fee."
           : "Card payments aren’t switched on yet. Contact the Velogo team to add credits meanwhile."}
       </p>
     </Card>

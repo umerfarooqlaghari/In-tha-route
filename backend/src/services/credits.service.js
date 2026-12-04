@@ -74,7 +74,10 @@ async function summaryFor(restaurantId, client = db) {
     available,
     feePerDeliveryGbp,
     customFee: r.custom_fee_gbp != null,
-    // Deliveries within the included distance; longer trips use a little more.
+    // The minimum fee covers this distance; each 0.1 mile beyond adds this much.
+    includedMiles: config.baseDistanceMiles,
+    extraPerTenthMileGbp: round2(config.extraMileRestaurantChargeGbp / 10),
+    // Kept for older app versions: deliveries within the included distance; longer trips use a little more.
     deliveriesLeft: feePerDeliveryGbp > 0 ? Math.max(0, Math.floor((available + 1e-9) / feePerDeliveryGbp)) : null,
     addedCredits: round2(num(r.added)),
     usedCredits: round2(num(r.used)),

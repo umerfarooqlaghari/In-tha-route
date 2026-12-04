@@ -15,8 +15,8 @@ export function FeeDialog({ merchant, onClose }: { merchant: RestaurantPartner |
     <Modal
       open={!!merchant}
       onClose={onClose}
-      title="Delivery fee"
-      subtitle={merchant ? `What ${shortName(merchant.name)} is charged per platform delivery, in credits.` : undefined}
+      title="Minimum delivery fee"
+      subtitle={merchant ? `What ${shortName(merchant.name)} is charged for a platform delivery within the included distance, in credits. Longer trips add the per-mile charge.` : undefined}
       width="max-w-md"
     >
       {merchant && <FeeForm key={merchant.id} merchant={merchant} onDone={onClose} />}
@@ -56,7 +56,7 @@ function FeeForm({ merchant, onDone }: { merchant: RestaurantPartner; onDone: ()
         </div>
       </div>
       <Field
-        label="Custom fee per delivery (£)"
+        label="Custom minimum delivery fee (£)"
         inputMode="decimal"
         placeholder={standard.toFixed(2)}
         value={value}

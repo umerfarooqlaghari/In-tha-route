@@ -19,6 +19,7 @@ const restaurantPricing = (config, customFeeGbp) => ({
   extraMileDriverPayoutGbp: 0,
   maxBatchSize: config.maxBatchSize,
   steppedDriverPayoutsGbp: [],
+  driverPayoutPercents: [],
   maxPrepTimeWindowMinutes: config.maxPrepTimeWindowMinutes,
   maxPickupRadiusMiles: config.maxPickupRadiusMiles,
   maxDropoffRadiusMiles: config.maxDropoffRadiusMiles,
