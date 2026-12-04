@@ -1,14 +1,14 @@
 "use client";
 
 import { motion } from "motion/react";
-import { Ban, CheckCheck, Coins, Info, MapPin, Pencil, Phone, Power, Search, Store, UserRound, Zap } from "lucide-react";
+import { Ban, CheckCheck, Coins, Info, KeyRound, MapPin, Pencil, Phone, Power, Search, Store, UserRound, Zap } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { Badge, Button, Card, ConfirmDialog, EmptyState, Skeleton } from "@/components/ui";
 import { useAdmin } from "@/lib/admin-store";
 import { cn, formatGbp, shortName } from "@/lib/format";
 import type { DriverPolicy, RestaurantPartner } from "@/lib/types";
-import { CreditAdjustDialog, FeeDialog } from "./MerchantDialogs";
+import { CreditAdjustDialog, FeeDialog, ResetPasswordDialog } from "./MerchantDialogs";
 
 const POLICY_LABEL: Record<DriverPolicy, string> = {
   open_platform: "Platform drivers",
@@ -28,6 +28,7 @@ export function MerchantsScreen() {
   const [feeFor, setFeeFor] = useState<RestaurantPartner | null>(null);
   const [creditsFor, setCreditsFor] = useState<RestaurantPartner | null>(null);
   const [toggleFor, setToggleFor] = useState<RestaurantPartner | null>(null);
+  const [passwordFor, setPasswordFor] = useState<RestaurantPartner | null>(null);
   const restaurants = data?.restaurants;
 
   const shown = useMemo(() => {
@@ -198,9 +199,18 @@ export function MerchantsScreen() {
 
                 <Button
                   size="sm"
+                  variant="ghost"
+                  icon={<KeyRound className="size-4" />}
+                  className="mt-4 w-full ring-1 ring-line"
+                  onClick={() => setPasswordFor(r)}
+                >
+                  Reset password
+                </Button>
+                <Button
+                  size="sm"
                   variant={r.isActive === false ? "success" : "ghost"}
                   icon={<Power className="size-4" />}
-                  className={cn("mt-4 w-full", r.isActive !== false && "text-brand ring-1 ring-brand-line hover:bg-brand-soft hover:text-brand")}
+                  className={cn("mt-2 w-full", r.isActive !== false && "text-brand ring-1 ring-brand-line hover:bg-brand-soft hover:text-brand")}
                   onClick={() => (r.isActive === false ? setMerchantActive(r.id, true) : setToggleFor(r))}
                 >
                   {r.isActive === false ? "Enable merchant" : "Disable merchant"}
@@ -213,6 +223,7 @@ export function MerchantsScreen() {
 
       <FeeDialog merchant={feeFor} onClose={() => setFeeFor(null)} />
       <CreditAdjustDialog merchant={creditsFor} onClose={() => setCreditsFor(null)} />
+      <ResetPasswordDialog merchant={passwordFor} onClose={() => setPasswordFor(null)} />
       <ConfirmDialog
         open={!!toggleFor}
         title={`Disable ${toggleFor ? shortName(toggleFor.name) : "this merchant"}?`}

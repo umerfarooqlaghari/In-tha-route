@@ -256,6 +256,31 @@ describe('disabling a merchant', () => {
   });
 });
 
+describe('the admin resetting a merchant\'s password', () => {
+  test('gives a temporary password that works, and the old one and old sessions stop working', async () => {
+    const res = await request(app).post(`/api/admin/restaurants/${merchant.restaurantId}/reset-password`).set(bearer(admin));
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.equal(res.body.email, MERCHANT.email);
+    assert.match(res.body.temporaryPassword, /^[a-z]{4}-[2-9]{4}-[a-z]{4}$/);
+    assert.equal((await request(app).post('/api/auth/login').send(MERCHANT)).status, 401);
+    const login = await request(app).post('/api/auth/login').send({ email: MERCHANT.email, password: res.body.temporaryPassword });
+    assert.equal(login.status, 200);
+    // Put the test password back, through the merchant's own "change password".
+    const back = await request(app).put('/api/auth/account/password')
+      .set({ Authorization: `Bearer ${login.body.tokens.accessToken}` })
+      .send({ currentPassword: res.body.temporaryPassword, newPassword: MERCHANT.password });
+    assert.equal(back.status, 200, JSON.stringify(back.body));
+    merchant.token = back.body.tokens.accessToken;
+  });
+
+  test('only the admin can do it, and only for a merchant that exists', async () => {
+    const asMerchant = await request(app).post(`/api/admin/restaurants/${merchant.restaurantId}/reset-password`).set(bearer(merchant));
+    assert.equal(asMerchant.status, 403);
+    const missing = await request(app).post(`/api/admin/restaurants/${crypto.randomUUID()}/reset-password`).set(bearer(admin));
+    assert.equal(missing.status, 404);
+  });
+});
+
 describe('free starting credits for merchants already on the platform', () => {
   test('the migration gives each existing merchant 100 credits', async () => {
     const fs = require('fs');

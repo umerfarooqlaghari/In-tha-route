@@ -1,6 +1,6 @@
 "use client";
 
-import { Minus, Plus } from "lucide-react";
+import { Check, Copy, KeyRound, Minus, Plus } from "lucide-react";
 import { useState } from "react";
 
 import { Button, Modal } from "@/components/ui";
@@ -151,6 +151,87 @@ function AdjustForm({ merchant, onDone }: { merchant: RestaurantPartner; onDone:
       <Field label="Note (shown to the merchant)" value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Goodwill credit" />
       <Button className="w-full" variant={mode === "add" ? "dark" : "primary"} loading={busy} disabled={!amount || !!error} onClick={save}>
         {mode === "add" ? "Add" : "Remove"} {amount && !error ? n.toFixed(2) : ""} credits
+      </Button>
+    </div>
+  );
+}
+
+/**
+ * Gives a merchant who forgot their password a new temporary one. It is shown here once, to
+ * pass on to the merchant, who can then change it under their account settings.
+ */
+export function ResetPasswordDialog({ merchant, onClose }: { merchant: RestaurantPartner | null; onClose: () => void }) {
+  return (
+    <Modal
+      open={!!merchant}
+      onClose={onClose}
+      title="Reset password"
+      subtitle={merchant ? shortName(merchant.name) : undefined}
+      width="max-w-md"
+    >
+      {merchant && <ResetPasswordForm key={merchant.id} merchant={merchant} onDone={onClose} />}
+    </Modal>
+  );
+}
+
+function ResetPasswordForm({ merchant, onDone }: { merchant: RestaurantPartner; onDone: () => void }) {
+  const { resetMerchantPassword } = useAdmin();
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<{ email: string; temporaryPassword: string } | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  const reset = async () => {
+    setBusy(true);
+    setResult(await resetMerchantPassword(merchant.id));
+    setBusy(false);
+  };
+  const copy = async () => {
+    if (!result) return;
+    try {
+      await navigator.clipboard.writeText(result.temporaryPassword);
+      setCopied(true);
+    } catch {
+      // Clipboard blocked: the password is on screen to copy by hand.
+    }
+  };
+
+  if (!result) {
+    return (
+      <div className="space-y-5">
+        <p className="text-sm text-ink-2">
+          This makes a new temporary password for <b className="text-ink">{merchant.ownerEmail ?? "the merchant’s account"}</b>.
+          Their current password stops working and they are signed out on the web and in the app.
+        </p>
+        <div className="flex flex-col gap-3 sm:flex-row">
+          <Button variant="secondary" className="flex-1" disabled={busy} onClick={onDone}>
+            Cancel
+          </Button>
+          <Button variant="dark" className="flex-1" icon={<KeyRound className="size-4" />} loading={busy} onClick={reset}>
+            Reset password
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-5">
+      <div className="rounded-2xl bg-surface-alt/70 p-4 text-sm">
+        <p className="text-ink-3">Email</p>
+        <p className="font-bold break-all text-ink">{result.email}</p>
+        <p className="mt-3 text-ink-3">Temporary password</p>
+        <div className="mt-1 flex items-center justify-between gap-3">
+          <code className="text-lg font-extrabold tracking-wide text-ink">{result.temporaryPassword}</code>
+          <Button size="sm" variant="secondary" icon={copied ? <Check className="size-4" /> : <Copy className="size-4" />} onClick={copy}>
+            {copied ? "Copied" : "Copy"}
+          </Button>
+        </div>
+      </div>
+      <p className="text-[13px] text-ink-3">
+        Send this to the merchant. It is shown only now. They can sign in with it and change it under their account settings.
+      </p>
+      <Button variant="dark" className="w-full" onClick={onDone}>
+        Done
       </Button>
     </div>
   );

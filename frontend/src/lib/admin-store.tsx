@@ -42,6 +42,8 @@ interface AdminState {
   setMerchantActive: (restaurantId: string, active: boolean) => Promise<boolean>;
   /** Add (positive) or remove (negative) credits by hand. */
   adjustCredits: (restaurantId: string, credits: number, note: string) => Promise<boolean>;
+  /** A new temporary password for a merchant who forgot theirs. null if it failed. */
+  resetMerchantPassword: (restaurantId: string) => Promise<{ email: string; temporaryPassword: string } | null>;
 }
 
 const AdminContext = createContext<AdminState | null>(null);
@@ -208,6 +210,14 @@ export function AdminProvider({ user, children }: { user: AuthUser; children: Re
       attempt("PATCH", `/api/admin/restaurants/${id}/status`, { active }, active ? "Merchant enabled" : "Merchant disabled"),
     adjustCredits: (id, credits, note) =>
       attempt("POST", `/api/admin/restaurants/${id}/credits`, { credits, note }, credits > 0 ? "Credits added" : "Credits removed"),
+    resetMerchantPassword: async (id) => {
+      try {
+        return await api<{ email: string; temporaryPassword: string }>("admin", "POST", `/api/admin/restaurants/${id}/reset-password`);
+      } catch (err) {
+        toast({ tone: "error", title: "Couldn’t reset the password", body: errorMessage(err) });
+        return null;
+      }
+    },
   };
 
   return <AdminContext.Provider value={value}>{children}</AdminContext.Provider>;

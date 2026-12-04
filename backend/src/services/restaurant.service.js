@@ -100,4 +100,32 @@ async function setActive(id, active) {
   }
 }
 
-module.exports = { toPartner, getWithCounts, listWithCounts, ensureCoords, updatePolicy, setActive };
+// No 0/O or 1/l/I, so it can be read out or typed from a message without mistakes.
+const TEMP_LETTERS = 'abcdefghjkmnpqrstuvwxyz';
+const TEMP_DIGITS = '23456789';
+
+/** A random temporary password like "kmtr-4827-pqhw": letters and digits, as the password rule asks. */
+function temporaryPassword() {
+  const { randomInt } = require('crypto');
+  const pick = (set, n) => Array.from({ length: n }, () => set[randomInt(set.length)]).join('');
+  return `${pick(TEMP_LETTERS, 4)}-${pick(TEMP_DIGITS, 4)}-${pick(TEMP_LETTERS, 4)}`;
+}
+
+/**
+ * The admin gives a merchant who forgot their password a new temporary one. It is shown to the
+ * admin once (it is stored only as a hash), and the merchant is signed out everywhere.
+ */
+async function resetPassword(id) {
+  const { rows } = await db.query(
+    `SELECT u.id, u.email FROM restaurants r JOIN users u ON u.id = r.owner_user_id WHERE r.id = $1`,
+    [id]
+  );
+  if (!rows[0]) throw new AppError(404, 'RESTAURANT_NOT_FOUND', 'Restaurant not found.');
+  const password = temporaryPassword();
+  const hash = await require('./password.service').hashPassword(password);
+  await db.query('UPDATE users SET password_hash = $2, updated_at = now() WHERE id = $1', [rows[0].id, hash]);
+  await db.query('DELETE FROM refresh_tokens WHERE user_id = $1', [rows[0].id]);
+  return { email: rows[0].email, temporaryPassword: password };
+}
+
+module.exports = { toPartner, getWithCounts, listWithCounts, ensureCoords, updatePolicy, setActive, resetPassword };

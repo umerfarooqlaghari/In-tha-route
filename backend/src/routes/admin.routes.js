@@ -17,6 +17,7 @@ router.post('/drivers/:id/reject', h(c.rejectDriver));
 // Who delivers is the merchant's own choice (PATCH /api/restaurant/policy); admins can't change it.
 router.patch('/restaurants/:id/fee', h(c.updateRestaurantFee)); // this merchant's own per-delivery fee (null: standard)
 router.patch('/restaurants/:id/status', h(c.updateRestaurantStatus)); // disable / enable the merchant's account
+router.post('/restaurants/:id/reset-password', h(c.resetRestaurantPassword)); // new temporary password, shown once
 router.post('/restaurants/:id/credits', h(c.adjustRestaurantCredits)); // add or remove credits by hand
 router.get('/credits', h(c.creditActivity)); // credit activity across merchants
 router.post('/orders/:id/cancel', h(c.cancelOrder)); // any order not delivered yet

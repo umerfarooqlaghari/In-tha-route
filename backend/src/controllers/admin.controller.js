@@ -93,6 +93,11 @@ async function updateRestaurantStatus(req, res) {
   res.json({ dashboard: await buildDashboard() });
 }
 
+/** A new temporary password for a merchant who forgot theirs, shown to the admin once. */
+async function resetRestaurantPassword(req, res) {
+  res.json(await restaurants.resetPassword(parse(v.uuidSchema, req.params.id)));
+}
+
 /** Adds or removes credits for one merchant by hand. */
 async function adjustRestaurantCredits(req, res) {
   const { credits: amount, note } = parse(v.adjustCreditsSchema, req.body);
@@ -152,6 +157,7 @@ module.exports = {
   rejectDriver,
   updateRestaurantFee,
   updateRestaurantStatus,
+  resetRestaurantPassword,
   adjustRestaurantCredits,
   creditActivity,
   cancelOrder,
