@@ -114,14 +114,27 @@ describe('the 2-minute window in the pool', () => {
 });
 
 describe('a driver rejecting a pool order', () => {
-  test('hides it from that driver only', async () => {
+  test('keeps it in that driver\'s pool, at the bottom, and other drivers see it as before', async () => {
     const o = await post(restaurant, '#R1');
+    const fresh = await post(restaurant, '#R2');
     const res = await request(app).post(`/api/driver/pool/${o.id}/reject`).set(bearer(drivers[0]));
     assert.equal(res.status, 200, JSON.stringify(res.body));
-    assert.ok(!(await poolOf(drivers[0])).some((x) => x.id === o.id));
-    assert.ok((await poolOf(drivers[1])).some((x) => x.id === o.id));
-    const taken = await request(app).post(`/api/driver/pool/${o.id}/add`).set(bearer(drivers[1]));
-    assert.equal(taken.body.ok, true);
+    const mine = await poolOf(drivers[0]);
+    const ids = mine.map((x) => x.id);
+    assert.ok(ids.includes(o.id), 'still listed for the driver who rejected it');
+    assert.ok(ids.indexOf(fresh.id) < ids.indexOf(o.id), 'listed after orders they have not rejected');
+    assert.equal(mine.find((x) => x.id === o.id).rejectedByYou, true);
+    const theirs = (await poolOf(drivers[1])).find((x) => x.id === o.id);
+    assert.ok(theirs && !theirs.rejectedByYou);
+    for (const id of [o.id, fresh.id]) await pool.query(`UPDATE orders SET status = 'delivered' WHERE id = $1`, [id]);
+  });
+
+  test('the driver who rejected it can still take it', async () => {
+    const o = await post(restaurant, '#R3');
+    await request(app).post(`/api/driver/pool/${o.id}/reject`).set(bearer(drivers[0]));
+    const taken = await request(app).post(`/api/driver/pool/${o.id}/add`).set(bearer(drivers[0]));
+    assert.equal(taken.body.ok, true, JSON.stringify(taken.body));
+    await pool.query(`UPDATE orders SET status = 'delivered' WHERE id = $1`, [o.id]);
   });
 });
 

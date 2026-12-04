@@ -628,6 +628,7 @@ function OrderPoolScreen() {
                   <Text style={styles.earn}>+{formatGbp(pay)}</Text>
                 )}
               </View>
+              {o.rejectedByYou && <PassedOn />}
               <View style={styles.gap2}>
                 <Text style={styles.cardTitle} numberOfLines={1}>
                   {o.restaurantName}
@@ -703,6 +704,18 @@ function ReadyIn({ seconds, first = false }: { seconds: number; first?: boolean 
   );
 }
 
+/** On a pool card the driver rejected: it stays at the bottom of their pool and can still be taken. */
+function PassedOn() {
+  return (
+    <View style={styles.rowGapShrink}>
+      <Ionicons name="arrow-down-circle-outline" size={16} color={C.ink3} />
+      <Text style={styles.muted} numberOfLines={1}>
+        You rejected this · you can still accept it
+      </Text>
+    </View>
+  );
+}
+
 const GROUP_NAMES: Record<number, string> = { 2: 'Double delivery', 3: 'Triple delivery' };
 
 /** A double or triple delivery: orders that fit one run together, accepted in one go. */
@@ -729,6 +742,7 @@ function PoolGroupCard({
         <Badge label={GROUP_NAMES[group.length] ?? `${group.length} orders together`} tone="primary" icon="layers" />
         {inHouse ? <Badge label="Your merchant" tone="info" /> : <Text style={styles.earn}>+{formatGbp(pay)}</Text>}
       </View>
+      {group.every((o) => o.rejectedByYou) && <PassedOn />}
       <Text style={styles.cardTitle} numberOfLines={1}>
         {kitchens.join(' & ')}
       </Text>

@@ -215,19 +215,31 @@ async function listPool(driverRow, config) {
         AND ($3::uuid IS NULL OR (o.hybrid AND o.restaurant_id = $3))
         AND NOT EXISTS (
               SELECT 1 FROM batch_declines x
-               WHERE x.driver_id = $1 AND x.order_id = o.id
+               WHERE x.driver_id = $1 AND x.order_id = o.id AND NOT x.in_pool
                  AND x.created_at > now() - make_interval(mins => $2))
       ORDER BY o.ready_at ASC LIMIT 100`,
     [driverRow.id, dispatch.REOFFER_AFTER_MINUTES, inHouse ? driverRow.employer_restaurant_id : null]
   );
-  const visible = rows
+  // Orders this driver rejected stay in their pool, listed after the others.
+  const { rows: rejectedRows } = await db.query(
+    'SELECT order_id FROM batch_declines WHERE driver_id = $1 AND in_pool',
+    [driverRow.id]
+  );
+  const rejected = new Set(rejectedRows.map((x) => x.order_id));
+  const reachable = rows
     .filter((r) =>
       inHouse || dispatch.withinReach(room.here, coordsOf(r.pickup_latitude, r.pickup_longitude), config)
     )
     .slice(0, 50);
+  const visible = [...reachable.filter((r) => !rejected.has(r.id)), ...reachable.filter((r) => rejected.has(r.id))];
   // Orders that fit one run together are shown next to each other as a double or triple
-  // delivery, each priced at the place it would take in the driver's run.
-  const groups = dispatch.groupPoolOrders(visible, config, room.maxOrders - room.activeOrders);
+  // delivery, each priced at the place it would take in the driver's run. Rejected orders
+  // are only grouped with each other, so a group the driver passed on stays together.
+  const space = room.maxOrders - room.activeOrders;
+  const groups = [
+    ...dispatch.groupPoolOrders(visible.filter((r) => !rejected.has(r.id)), config, space),
+    ...dispatch.groupPoolOrders(visible.filter((r) => rejected.has(r.id)), config, space),
+  ];
   const groupOf = new Map();
   for (const ids of groups) ids.forEach((id, i) => groupOf.set(id, { ids, place: i }));
   const byId = new Map(visible.map((r) => [r.id, r]));
@@ -257,6 +269,8 @@ async function listPool(driverRow, config) {
       // Same id on every order of a double or triple delivery (its first order's id).
       poolGroupId: g ? g.ids[0] : undefined,
       poolGroupSize: g ? g.ids.length : undefined,
+      // This driver tapped Reject on it: shown at the bottom, still theirs to take.
+      rejectedByYou: rejected.has(r.id) || undefined,
     };
   });
   return { orders, room };

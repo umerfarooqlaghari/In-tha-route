@@ -18,6 +18,7 @@ const driverPricing = (config) => ({
   extraMileDriverPayoutGbp: config.extraMileDriverPayoutGbp,
   maxBatchSize: config.maxBatchSize,
   steppedDriverPayoutsGbp: config.steppedDriverPayoutsGbp,
+  driverPayoutPercents: config.driverPayoutPercents,
   maxPrepTimeWindowMinutes: config.maxPrepTimeWindowMinutes,
   maxPickupRadiusMiles: config.maxPickupRadiusMiles,
   maxDropoffRadiusMiles: config.maxDropoffRadiusMiles,
@@ -201,14 +202,14 @@ async function addPoolGroup(req, res) {
   res.json({ ...result, dashboard: await buildDashboard(req.user) });
 }
 
-/** "Reject" on a double or triple delivery: its orders leave this driver's pool only. */
+/** "Reject" on a double or triple delivery: it moves to the bottom of this driver's pool. */
 async function rejectPoolGroup(req, res) {
   const { orderIds } = parse(v.poolGroupSchema, req.body);
   await dispatch.rejectPoolOrders(req.user.driver_id, orderIds);
   res.json({ dashboard: await buildDashboard(req.user) });
 }
 
-/** "Reject": the order disappears from this driver's pool only. */
+/** "Reject": the order moves to the bottom of this driver's pool; they can still take it. */
 async function rejectPoolOrder(req, res) {
   await dispatch.rejectPoolOrder(req.user.driver_id, parse(v.uuidSchema, req.params.id));
   res.json({ dashboard: await buildDashboard(req.user) });

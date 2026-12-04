@@ -112,7 +112,8 @@ test('six single orders show as one triple, one double and one single', async ()
   assert.equal(refs.indexOf('#A2'), refs.indexOf('#A1') + 2);
   // Each order is priced at the place it would take in the run: 1st, 2nd, 3rd.
   const { body } = await request(app).get('/api/admin/dashboard').set(bearer(admin));
-  const tiers = body.algorithm.steppedDriverPayoutsGbp;
+  // Pay is a share of the order's charge, which is never below the minimum fee.
+  const tiers = body.pricingSummary.tiers.map((t) => t.driverPayGbp);
   const a = ['#A1', '#A3', '#A2'].map((r) => orders.find((o) => o.externalOrderId === r).nextPayoutGbp);
   assert.ok(a[0] >= tiers[0] && a[1] >= tiers[1] && a[2] >= tiers[2], JSON.stringify({ a, tiers }));
 });
@@ -173,7 +174,7 @@ test('if one order of a double was just taken, the other is still added', async 
   assert.deepEqual(run, [['#B1', 1], ['#B2', 2]]);
 });
 
-test('rejecting a group removes all its orders from that driver\'s pool only', async () => {
+test('rejecting a group keeps it, together, at the bottom of that driver\'s pool', async () => {
   await postOrder('#D1', { readyInMinutes: 50, dropoffMilesSouth: 3 });
   await postOrder('#D2', { readyInMinutes: 52, dropoffMilesSouth: 3.2 });
   await request(app).put('/api/admin/pricing').set(bearer(admin)).send({ maxBatchSize: 8 });
@@ -182,7 +183,9 @@ test('rejecting a group removes all its orders from that driver\'s pool only', a
   const res = await request(app).post('/api/driver/pool-group/reject').set(bearer(driverB))
     .send({ orderIds: [ids['#D1'], ids['#D2']] });
   assert.equal(res.status, 200);
-  assert.deepEqual(await poolOf(driverB), []);
+  const after = await poolOf(driverB);
+  assert.deepEqual(groupsIn(after).map((g) => g.join(' ')), ['#D1 #D2']);
+  assert.ok(after.every((o) => o.rejectedByYou));
   assert.deepEqual(groupsIn(await poolOf(driverA)).map((g) => g.join(' ')), ['#D1 #D2']);
 });
 

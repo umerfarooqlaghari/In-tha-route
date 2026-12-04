@@ -127,6 +127,8 @@ export interface LiveOrder {
   poolGroupId?: string;
   /** Order pool only: how many orders are in its double or triple delivery. */
   poolGroupSize?: number;
+  /** Order pool only: this driver tapped Reject on it. It stays at the bottom of their pool. */
+  rejectedByYou?: boolean;
   /** In the pool: seconds left before it leaves the pool (0: nobody took it in time). Counts down locally. */
   poolSecondsLeft?: number;
   /** Which pool window this is; it changes each time the order goes back into the pool. */
@@ -233,6 +235,9 @@ export interface CreditSummary {
   available: number;
   feePerDeliveryGbp: number;
   customFee: boolean;
+  /** The minimum fee covers this many miles; each 0.1 mile beyond adds extraPerTenthMileGbp. */
+  includedMiles?: number;
+  extraPerTenthMileGbp?: number;
   deliveriesLeft: number | null;
   addedCredits: number;
   usedCredits: number;
@@ -263,6 +268,8 @@ export interface AlgorithmConfig {
   extraMileDriverPayoutGbp: number;
   maxBatchSize: number;
   steppedDriverPayoutsGbp: number[];
+  /** Driver's share (%) of an order's charge by its place in the run: 80, 75, 70, ... */
+  driverPayoutPercents: number[];
   maxPrepTimeWindowMinutes: number;
   maxPickupRadiusMiles: number;
   /** Pool orders delivered within this many miles of each other can be shown as one double or triple. */
@@ -294,7 +301,7 @@ export interface DriverEarnings {
 
 /** Admin pricing screen figures, calculated by the server. */
 export interface PricingSummary {
-  tiers: { position: number; driverPayGbp: number; platformKeepsGbp: number }[];
+  tiers: { position: number; percent?: number; driverPayGbp: number; platformKeepsGbp: number }[];
   simulations: {
     orders: number;
     restaurantsPayGbp: number;
@@ -399,10 +406,11 @@ export const ROLE_SCREENS: Record<UserRole, RoleScreen[]> = {
 const DEFAULT_ALGORITHM: AlgorithmConfig = {
   baseDistanceMiles: 2.0,
   baseRestaurantChargeGbp: 5.0,
-  extraMileRestaurantChargeGbp: 1.25,
-  extraMileDriverPayoutGbp: 0.9,
+  extraMileRestaurantChargeGbp: 1.9,
+  extraMileDriverPayoutGbp: 0,
   maxBatchSize: 5,
   steppedDriverPayoutsGbp: [4.0, 3.2, 2.8, 2.5, 2.2, 2.0, 1.9, 1.8],
+  driverPayoutPercents: [80, 75, 70, 65, 60, 55, 50, 50],
   maxPrepTimeWindowMinutes: 15,
   maxPickupRadiusMiles: 0.8,
   maxDropoffRadiusMiles: 1.5,
@@ -494,7 +502,7 @@ interface InThaRouteContextType {
   rejectPoolOrder: (orderId: string) => Promise<boolean>;
   /** Driver: take a double or triple delivery from the pool in one go. */
   acceptPoolGroup: (orderIds: string[]) => Promise<{ ok: boolean; message: string }>;
-  /** Driver: remove a double or triple delivery from my pool only. */
+  /** Driver: move a double or triple delivery to the bottom of my pool. */
   rejectPoolGroup: (orderIds: string[]) => Promise<boolean>;
   uploadDriverKycDoc: (docId: string, image: PickedImage) => Promise<boolean>;
 
@@ -540,7 +548,8 @@ interface InThaRouteContextType {
   setDocumentExpiry: (documentId: string, expiresOn: string | null) => Promise<boolean>;
   rejectDriverKyc: (driverId: string, reason?: string) => Promise<boolean>;
   updateAlgorithmConfig: (partial: Partial<AlgorithmConfig>) => Promise<boolean>;
-  updateSteppedPayoutAt: (orderPositionIndex: number, amountGbp: number) => Promise<boolean>;
+  /** Admin: the driver's share (%) of an order at this place in the run. */
+  updatePayoutPercentAt: (orderPositionIndex: number, percent: number) => Promise<boolean>;
   /** Admin: this merchant's own per-delivery fee (null: back to the standard fee). */
   updateMerchantFee: (restaurantId: string, feeGbp: number | null) => Promise<boolean>;
   /** Admin: turn a merchant's account off (signed out everywhere) or back on. */
@@ -1030,10 +1039,10 @@ export function InThaRouteProvider({ children }: { children: React.ReactNode }) 
     return ok;
   };
 
-  const updateSteppedPayoutAt = (orderPositionIndex: number, amountGbp: number) => {
-    const steps = [...algorithm.steppedDriverPayoutsGbp];
-    steps[orderPositionIndex] = Number(Math.max(0.5, amountGbp).toFixed(2));
-    return updateAlgorithmConfig({ steppedDriverPayoutsGbp: steps });
+  const updatePayoutPercentAt = (orderPositionIndex: number, percent: number) => {
+    const steps = [...(algorithm.driverPayoutPercents ?? [])];
+    steps[orderPositionIndex] = Math.max(10, Math.min(100, Math.round(percent)));
+    return updateAlgorithmConfig({ driverPayoutPercents: steps });
   };
 
   const updateMerchantFee = (restaurantId: string, feeGbp: number | null) =>
@@ -1106,7 +1115,7 @@ export function InThaRouteProvider({ children }: { children: React.ReactNode }) 
         setDocumentExpiry,
         rejectDriverKyc,
         updateAlgorithmConfig,
-        updateSteppedPayoutAt,
+        updatePayoutPercentAt,
         updateMerchantFee,
         setMerchantActive,
         adjustMerchantCredits,

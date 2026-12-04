@@ -239,11 +239,16 @@ async function expireStaleOffers() {
 // An order going back to the pool keeps "ready" if the kitchen already said so.
 const BACK_TO_POOL_STATUS = `CASE WHEN ready_at <= now() THEN 'ready_for_pickup' ELSE 'preparing' END`;
 
-const rememberDecline = (client, driverId, orderId) =>
+/**
+ * Remembers that a driver let an order go. `inPool`: they tapped Reject in the pool, so the
+ * order stays in their pool (at the bottom) and they can still take it. Otherwise it was taken
+ * off them, and it is hidden from them for REOFFER_AFTER_MINUTES.
+ */
+const rememberDecline = (client, driverId, orderId, inPool = false) =>
   client.query(
-    `INSERT INTO batch_declines (driver_id, order_id) VALUES ($1, $2)
-     ON CONFLICT (driver_id, order_id) DO UPDATE SET created_at = now()`,
-    [driverId, orderId]
+    `INSERT INTO batch_declines (driver_id, order_id, in_pool) VALUES ($1, $2, $3)
+     ON CONFLICT (driver_id, order_id) DO UPDATE SET created_at = now(), in_pool = EXCLUDED.in_pool`,
+    [driverId, orderId, inPool]
   );
 
 /**
@@ -514,7 +519,7 @@ async function takeFromPool(client, driver, config, orderId) {
     return { ok: false, message: 'This order is only for platform drivers.' };
   }
   const declined = await client.query(
-    `SELECT 1 FROM batch_declines WHERE driver_id = $1 AND order_id = $2
+    `SELECT 1 FROM batch_declines WHERE driver_id = $1 AND order_id = $2 AND NOT in_pool
         AND created_at > now() - make_interval(mins => $3)`,
     [driverId, orderId, REOFFER_AFTER_MINUTES]
   );
@@ -737,8 +742,9 @@ async function releaseToPool(orderId) {
 }
 
 /**
- * A driver removes an order from their own pool. Nobody else is affected: the order stays
- * for the other drivers, and comes back to this one only if the merchant looks for drivers again.
+ * A driver taps Reject on a pool order. Nobody else is affected, and the order stays in this
+ * driver's pool too, moved to the bottom, so they can still take it if they become free.
+ * Their phone is not rung about it again.
  */
 async function rejectPoolOrder(driverId, orderId) {
   const { rows } = await db.query(
@@ -747,7 +753,7 @@ async function rejectPoolOrder(driverId, orderId) {
         AND status IN ('preparing', 'ready_for_pickup')`,
     [orderId]
   );
-  if (rows[0]) await rememberDecline(db, driverId, orderId);
+  if (rows[0]) await rememberDecline(db, driverId, orderId, true);
 }
 
 /** The pool order a merchant is acting on, locked: it must be theirs and still waiting for a driver. */
