@@ -21,6 +21,7 @@ module.exports = {
   NODE_ENV,
   JWT_SECRET: jwtSecret,
   ACCESS_TOKEN_TTL_SECONDS: int(process.env.ACCESS_TOKEN_TTL_SECONDS, 15 * 60),
-  REFRESH_TOKEN_TTL_DAYS: int(process.env.REFRESH_TOKEN_TTL_DAYS, 30),
+  // Signed out after this many days without opening the app (each use starts the count again).
+  REFRESH_TOKEN_TTL_DAYS: int(process.env.REFRESH_TOKEN_TTL_DAYS, 7),
   BCRYPT_ROUNDS: int(process.env.BCRYPT_ROUNDS, 12),
 };

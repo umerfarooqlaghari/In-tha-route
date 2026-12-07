@@ -73,7 +73,7 @@ after(async () => {
 describe('migrations', () => {
   test('apply cleanly on an empty database', async () => {
     const ran = await runMigrations(pool, () => {});
-    assert.deepEqual(ran, ['001_auth.sql', '002_operations.sql', '003_driver_location.sql', '004_chat.sql', '005_file_storage.sql', '006_push_tokens.sql', '007_order_safety.sql', '008_open_pool.sql', '009_order_receipts.sql', '010_right_to_work.sql', '011_hybrid_pool.sql', '012_pool_window.sql', '013_pool_expiry_alert.sql', '014_merchant_credits.sql', '015_document_expiry.sql', '016_lowercase_emails.sql', '017_account_settings.sql', '018_no_distance_limit.sql', '019_pool_time_setting.sql', '020_group_dropoff_radius.sql', '021_percent_driver_pay.sql', '022_pool_reject_stays_visible.sql']);
+    assert.deepEqual(ran, ['001_auth.sql', '002_operations.sql', '003_driver_location.sql', '004_chat.sql', '005_file_storage.sql', '006_push_tokens.sql', '007_order_safety.sql', '008_open_pool.sql', '009_order_receipts.sql', '010_right_to_work.sql', '011_hybrid_pool.sql', '012_pool_window.sql', '013_pool_expiry_alert.sql', '014_merchant_credits.sql', '015_document_expiry.sql', '016_lowercase_emails.sql', '017_account_settings.sql', '018_no_distance_limit.sql', '019_pool_time_setting.sql', '020_group_dropoff_radius.sql', '021_percent_driver_pay.sql', '022_pool_reject_stays_visible.sql', '023_week_sign_in.sql']);
     const { rows } = await pool.query(
       `SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY 1`
     );
@@ -495,6 +495,28 @@ describe('refresh tokens and logout', () => {
     second = res.body.tokens;
     assert.notEqual(second.refreshToken, first.refreshToken);
     assert.equal((await request(app).get('/api/auth/me').set(bearer(second.accessToken))).status, 200);
+  });
+
+  test('a sign-in lasts 7 days without use, counted again from each renewal', async () => {
+    const { rows } = await pool.query(
+      `SELECT extract(epoch FROM expires_at - now()) / 86400 AS days FROM refresh_tokens
+        WHERE revoked_at IS NULL ORDER BY created_at DESC LIMIT 1`
+    );
+    assert.ok(Math.abs(Number(rows[0].days) - 7) < 0.01, `got ${rows[0].days}`);
+    const old = await pool.query(
+      `INSERT INTO refresh_tokens (user_id, token_hash, expires_at, created_at)
+       SELECT user_id, 'old-30-day-' || gen_random_uuid(), now() + interval '28 days', now() - interval '2 days'
+         FROM refresh_tokens LIMIT 1 RETURNING id`
+    );
+    const fs = require('fs');
+    const path = require('path');
+    await pool.query(fs.readFileSync(path.join(__dirname, '../src/db/migrations/023_week_sign_in.sql'), 'utf8'));
+    const after = await pool.query(
+      `SELECT extract(epoch FROM expires_at - now()) / 86400 AS days FROM refresh_tokens WHERE id = $1`,
+      [old.rows[0].id]
+    );
+    assert.ok(Math.abs(Number(after.rows[0].days) - 5) < 0.01, 'an older 30-day sign-in is cut to 7 days from its start');
+    await pool.query('DELETE FROM refresh_tokens WHERE id = $1', [old.rows[0].id]);
   });
 
   test('a refresh token works only once, and reuse revokes the whole session family', async () => {
