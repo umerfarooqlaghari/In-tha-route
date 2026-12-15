@@ -268,3 +268,31 @@ export async function fetchFile(portal: Portal, path: string): Promise<{ url: st
   const blob = await res.blob();
   return { url: URL.createObjectURL(blob), type: blob.type };
 }
+
+/**
+ * Uploads a file's raw bytes (an ad image or video) with its own Content-Type.
+ * Large files take a while, so this waits longer than ordinary calls.
+ */
+export async function uploadFile<T>(portal: Portal, path: string, file: File): Promise<T> {
+  const token = await accessToken(portal);
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}${path}`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": file.type || "application/octet-stream" },
+      body: file,
+      cache: "no-store",
+      signal: AbortSignal.timeout(5 * 60_000),
+    });
+  } catch {
+    throw new ApiError("The upload didn’t finish. Check your connection and try again.", "NETWORK_ERROR");
+  }
+  const data = await res.json().catch(() => null);
+  if (res.ok) return data as T;
+  throw new ApiError(
+    data?.error?.message ?? (res.status === 413 ? "That file is too large." : "The upload failed. Please try again."),
+    data?.error?.code ?? "UNKNOWN",
+    {},
+    res.status
+  );
+}

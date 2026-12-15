@@ -28,6 +28,9 @@ const EXTENSIONS = {
   'image/heif': 'heif',
   'application/pdf': 'pdf',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
+  'image/gif': 'gif',
+  'video/mp4': 'mp4',
+  'video/quicktime': 'mov',
 };
 
 /** What kind of file a stored type is, for the apps: a photo, a PDF or a .docx document. */
@@ -67,6 +70,11 @@ const objectKey = (folder, ownerUserId, id, mimeType) =>
  */
 async function saveImage({ imageBase64, mimeType, ownerUserId, folder = 'kyc', allowDocuments = false }, client = db) {
   const { data } = decodeImage(imageBase64, mimeType, { allowDocuments });
+  return saveBytes({ data, mimeType, ownerUserId, folder }, client);
+}
+
+/** Saves bytes the caller has already checked (type and size) and returns the file id. */
+async function saveBytes({ data, mimeType, ownerUserId, folder }, client = db) {
   const id = crypto.randomUUID();
 
   if (!storage.isEnabled()) {
@@ -149,6 +157,7 @@ async function deleteUnpostedReceipts(olderThanHours = UNPOSTED_RECEIPT_HOURS) {
 }
 
 module.exports = {
+  saveBytes,
   decodeImage,
   fileKind,
   saveImage,

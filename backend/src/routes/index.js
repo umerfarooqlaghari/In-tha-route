@@ -9,6 +9,12 @@ router.use('/driver', require('./driver.routes'));
 router.use('/admin', require('./admin.routes'));
 router.use('/chat', require('./chat.routes'));
 
+// Ads for the signed-in merchant or driver, and each ad's image or video (public).
+const adsController = require('../controllers/ads.controller');
+const asyncHandler = require('../utils/asyncHandler');
+router.get('/ads', require('../middleware/authenticate'), asyncHandler(adsController.mine));
+router.get('/ads/:id/media', asyncHandler(adsController.media));
+
 // Merchant logos are public images (shown with a plain <img> on the web).
 router.get('/files/logos/:id', require('../utils/asyncHandler')(require('../controllers/account.controller').logo));
 

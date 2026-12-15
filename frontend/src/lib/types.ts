@@ -398,3 +398,36 @@ export interface RestaurantSignup {
   postcode: string;
   pickupSafetyNote?: string;
 }
+
+/* Ads Manager ---------------------------------------------------------------- */
+
+/** An app screen an ad can be shown on, e.g. { key: "driver.open_pool", role: "driver", label: "Order pool" }. */
+export interface AdPlacement {
+  key: string;
+  role: "restaurant" | "driver";
+  label: string;
+}
+
+export interface Ad {
+  id: string;
+  title: string;
+  mediaType: "image" | "video";
+  /** Path on the API, e.g. /api/ads/{id}/media?v={fileId}. */
+  mediaUrl: string;
+  startsAt: string;
+  endsAt: string | null;
+  postcode: string | null;
+  radiusMiles: number | null;
+  user: { id: string; name: string; email: string; role: string } | null;
+  placements: string[];
+  isActive: boolean;
+  status: "live" | "scheduled" | "ended" | "inactive";
+  createdAt: string;
+}
+
+export interface AdUser {
+  id: string;
+  name: string;
+  email: string;
+  role: "restaurant" | "driver";
+}

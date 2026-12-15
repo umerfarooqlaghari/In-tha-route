@@ -170,7 +170,45 @@ const creditsListSchema = z.object({
   limit: z.coerce.number().int().min(1).max(500).default(100),
 });
 
+// Ads Manager. Times arrive as ISO strings from the web form.
+const { PLACEMENT_KEYS } = require('../services/ads.service');
+const adTime = z.coerce.date({ error: 'Enter a valid date and time.' });
+const adFields = {
+  title: z.string().trim().min(1, 'Give the ad a name.').max(80),
+  mediaFileId: z.uuid('Upload the ad image or video.'),
+  startsAt: adTime,
+  endsAt: adTime.nullable(),
+  postcode: postcodeSchema.nullable(),
+  radiusMiles: z.number().min(0.5, 'The radius must be at least 0.5 mi.').max(200).nullable(),
+  userId: z.uuid('Invalid user.').nullable(),
+  placements: z
+    .array(z.enum(PLACEMENT_KEYS, { error: 'Unknown screen.' }))
+    .min(1, 'Choose at least one place to show the ad.')
+    .transform((list) => [...new Set(list)]),
+  isActive: z.boolean(),
+};
+const adCreateSchema = z
+  .object({
+    ...adFields,
+    startsAt: adTime.optional(),
+    endsAt: adTime.nullable().optional(),
+    postcode: postcodeSchema.nullable().optional(),
+    radiusMiles: adFields.radiusMiles.optional(),
+    userId: adFields.userId.optional(),
+    isActive: z.boolean().optional(),
+  })
+  .refine((a) => !a.endsAt || a.endsAt > (a.startsAt ?? new Date()), {
+    message: 'The end time must be after the publication time.',
+    path: ['endsAt'],
+  })
+  .refine((a) => !a.postcode || a.radiusMiles != null, { message: 'Give the radius in miles for the area.', path: ['radiusMiles'] });
+const adUpdateSchema = z.object(adFields).partial();
+const adUserSearchSchema = z.object({ q: z.string().trim().max(80).optional().default('') });
+
 module.exports = {
+  adCreateSchema,
+  adUpdateSchema,
+  adUserSearchSchema,
   imageSchema,
   createOrderSchema,
   addOwnDriverSchema,

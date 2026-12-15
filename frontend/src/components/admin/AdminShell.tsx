@@ -7,6 +7,7 @@ import {
   Coins,
   LayoutDashboard,
   LogOut,
+  Megaphone,
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
@@ -35,6 +36,7 @@ export const NAV = [
   { href: "/admin/drivers", label: "Drivers", sub: "Approve & contract", icon: ShieldCheck },
   { href: "/admin/merchants", label: "Merchants", sub: "Partners, fees & access", icon: Store },
   { href: "/admin/credits", label: "Credits", sub: "Payments & usage", icon: Coins },
+  { href: "/admin/ads", label: "Ads Manager", sub: "Ads shown in the apps", icon: Megaphone },
   { href: "/admin/account", label: "Account", sub: "Profile, password & delete", icon: UserRound },
 ] as const;
 

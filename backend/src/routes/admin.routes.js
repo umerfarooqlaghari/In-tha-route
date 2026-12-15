@@ -19,6 +19,14 @@ router.patch('/restaurants/:id/fee', h(c.updateRestaurantFee)); // this merchant
 router.patch('/restaurants/:id/status', h(c.updateRestaurantStatus)); // disable / enable the merchant's account
 router.post('/restaurants/:id/reset-password', h(c.resetRestaurantPassword)); // new temporary password, shown once
 router.post('/restaurants/:id/credits', h(c.adjustRestaurantCredits)); // add or remove credits by hand
+// Ads Manager: ads shown in the apps on the screens chosen for each ad.
+const ads = require('../controllers/ads.controller');
+router.get('/ads', h(ads.list));
+router.get('/ads/users', h(ads.searchUsers)); // merchants and drivers, to show an ad to one person
+router.post('/ads/media', h(ads.uploadMedia)); // raw image or video bytes; returns its file id
+router.post('/ads', h(ads.create));
+router.patch('/ads/:id', h(ads.update)); // any field, including deactivating
+router.delete('/ads/:id', h(ads.remove));
 router.get('/credits', h(c.creditActivity)); // credit activity across merchants
 router.post('/orders/:id/cancel', h(c.cancelOrder)); // any order not delivered yet
 router.post('/orders/:id/release', h(c.releaseOrder)); // take off the driver, back to the pool

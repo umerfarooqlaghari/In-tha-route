@@ -2,6 +2,7 @@ import { StatusBar } from 'expo-status-bar';
 import React from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
+import { AdBanner } from '@/components/AdBanner';
 import { AppHeader } from '@/components/AppHeader';
 import { LoginScreen } from '@/components/LoginScreen';
 import { Button } from '@/components/ui';
@@ -26,6 +27,8 @@ export default function HomeScreen() {
       ) : (
         <>
           <AppHeader />
+          {/* Ads from the admin's Ads Manager, on the screens each one is placed on. */}
+          {role !== 'admin' && <AdBanner />}
           <View style={styles.body}>
             <DashboardGate>
               {role === 'restaurant' && <RestaurantView />}
