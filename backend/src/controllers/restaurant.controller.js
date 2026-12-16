@@ -91,6 +91,17 @@ async function scanReceipt(req, res) {
   // Only photos that really were receipts get here (the scan throws otherwise).
   const savingPhoto = keepReceiptPhoto(req.user, image.base64, mimeType);
 
+  res.json({ draft: await draftFrom(restaurant, config, receipt, await savingPhoto) });
+}
+
+/** Orders typed in by the staff (taken on the phone), not read from a receipt. */
+const MANUAL_SOURCE = 'Phone order';
+
+/**
+ * A draft order for the staff to check: what was read from a receipt, or typed in by hand,
+ * plus the road distance and the fee for a platform driver.
+ */
+async function draftFrom(restaurant, config, receipt, receiptFileId) {
   let distanceMiles = 0;
   let dropoffCoords = null;
   if (receipt.postcode) {
@@ -104,29 +115,47 @@ async function scanReceipt(req, res) {
     }
   }
 
-  res.json({
-    draft: {
-      id: `scan-${Date.now()}`,
-      ...receipt,
-      receiptFileId: await savingPhoto,
-      postcode: geo.formatPostcode(receipt.postcode),
-      phoneAccessCode: receipt.phoneAccessCode || undefined,
-      directCustomerPhone: receipt.directCustomerPhone || undefined,
-      suggestedPrepMinutes: receipt.suggestedPrepMinutes || 20,
-      restaurantId: restaurant.id,
-      restaurantName: restaurant.name,
-      restaurantAddress: restaurant.address,
-      restaurantPostcode: restaurant.postcode,
-      restaurantPickupNote: restaurant.pickup_safety_note || '',
-      distanceMiles,
-      estimatedFeeGbp: pricing.calculateOrderFinancials(config, distanceMiles, 1, 'open_platform', restaurant.custom_fee_gbp)
-        .restaurantFeeGbp,
-      pickupCoords:
-        restaurant.latitude != null ? { latitude: restaurant.latitude, longitude: restaurant.longitude } : null,
-      dropoffCoords,
-      mapCoords: { pickupX: 0, pickupY: 0, dropoffX: 0, dropoffY: 0 },
+  return {
+    id: `${receipt.source === MANUAL_SOURCE ? 'manual' : 'scan'}-${Date.now()}`,
+    ...receipt,
+    receiptFileId,
+    postcode: geo.formatPostcode(receipt.postcode),
+    phoneAccessCode: receipt.phoneAccessCode || undefined,
+    directCustomerPhone: receipt.directCustomerPhone || undefined,
+    suggestedPrepMinutes: receipt.suggestedPrepMinutes || 20,
+    restaurantId: restaurant.id,
+    restaurantName: restaurant.name,
+    restaurantAddress: restaurant.address,
+    restaurantPostcode: restaurant.postcode,
+    restaurantPickupNote: restaurant.pickup_safety_note || '',
+    distanceMiles,
+    estimatedFeeGbp: pricing.calculateOrderFinancials(config, distanceMiles, 1, 'open_platform', restaurant.custom_fee_gbp)
+      .restaurantFeeGbp,
+    pickupCoords: restaurant.latitude != null ? { latitude: restaurant.latitude, longitude: restaurant.longitude } : null,
+    dropoffCoords,
+    mapCoords: { pickupX: 0, pickupY: 0, dropoffX: 0, dropoffY: 0 },
+  };
+}
+
+/** A draft for an order typed in by hand: the same checks and fee as a scanned one. */
+async function manualDraft(req, res) {
+  const input = parse(v.manualDraftSchema, req.body);
+  const [restaurant, config] = await Promise.all([loadRestaurant(req.user), pricing.getConfig()]);
+  const draft = await draftFrom(
+    restaurant,
+    config,
+    {
+      source: MANUAL_SOURCE,
+      externalOrderId: '',
+      printedTime: '',
+      items: [],
+      deliveryInstructions: '',
+      suggestedPrepMinutes: 20,
+      ...input,
     },
-  });
+    undefined
+  );
+  res.json({ draft });
 }
 
 async function createOrder(req, res) {
@@ -136,6 +165,15 @@ async function createOrder(req, res) {
 }
 
 /** The receipt photo an order was scanned from. */
+/** The driver's photo of where the order was left at the door. */
+async function deliveryPhoto(req, res) {
+  const file = await orders.getDeliveryPhoto(parse(v.uuidSchema, req.params.id), { restaurantId: req.user.restaurant_id });
+  if (!file) throw new AppError(404, 'FILE_NOT_FOUND', 'No delivery photo was taken for this order.');
+  res.set('Content-Type', file.mime_type);
+  res.set('Cache-Control', 'private, no-store');
+  res.send(file.data);
+}
+
 async function orderReceipt(req, res) {
   const file = await orders.getReceiptFile(parse(v.uuidSchema, req.params.id), { restaurantId: req.user.restaurant_id });
   if (!file) throw new AppError(404, 'FILE_NOT_FOUND', 'No receipt photo was saved for this order.');
@@ -224,8 +262,10 @@ module.exports = {
   orderHistory,
   orderAnalytics,
   scanReceipt,
+  manualDraft,
   createOrder,
   orderReceipt,
+  deliveryPhoto,
   markOrderReady,
   cancelOrder,
   findDriversAgain,

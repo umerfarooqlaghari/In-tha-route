@@ -16,6 +16,21 @@ const imageSchema = z.object({
   mimeType: z.string().trim().toLowerCase().default('image/jpeg'),
 });
 
+/** An order the staff type in by hand (taken on the phone): enough to work out the distance and fee. */
+const manualDraftSchema = z.object({
+  customerName: shortText(120),
+  customerPhone: shortText(40),
+  phoneAccessCode: shortText(40),
+  deliveryAddress: z
+    .string({ error: 'Delivery address is required.' })
+    .trim()
+    .min(3, 'Delivery address is required.')
+    .max(300),
+  postcode: postcodeSchema,
+  deliveryInstructions: shortText(1000),
+  orderTotalGbp: z.coerce.number().min(0, 'The total can’t be negative.').max(100000).default(0),
+});
+
 const createOrderSchema = z
   .object({
     source: z.string({ error: 'Order source is required.' }).trim().min(1).max(40),
@@ -211,6 +226,7 @@ module.exports = {
   adUserSearchSchema,
   imageSchema,
   createOrderSchema,
+  manualDraftSchema,
   addOwnDriverSchema,
   policySchema,
   availabilitySchema,

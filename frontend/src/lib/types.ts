@@ -4,7 +4,7 @@
  */
 export type UserRole = "restaurant" | "driver" | "admin";
 
-export type OrderSource = "Deliveroo" | "Uber Eats" | "Eat Presto POS" | "Just Eat" | "Other";
+export type OrderSource = "Deliveroo" | "Uber Eats" | "Eat Presto POS" | "Just Eat" | "Phone order" | "Other";
 
 export type DriverPolicy = "open_platform" | "own_drivers" | "hybrid";
 
@@ -68,6 +68,10 @@ export interface LiveOrder {
   poolExpiresAt?: string;
   attention?: "no_driver" | "late_delivery";
   hasReceipt?: boolean;
+  /** The customer didn't answer and the driver left it at the door. */
+  leftAtDoor?: boolean;
+  /** The driver's photo of where it was left. */
+  hasDeliveryPhoto?: boolean;
   createdAtLabel: string;
   pickupCoords?: LatLng | null;
   dropoffCoords?: LatLng | null;

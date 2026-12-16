@@ -193,13 +193,14 @@ const defaultDispatch = (policy: DriverPolicy): Dispatch =>
 /** "Your driver" or "Platform driver", for the driver who has an order. */
 const driverKind = (o: LiveOrder) => (o.assignedDriverType === 'restaurant_own' ? 'Your driver' : 'Platform driver');
 
-type Step = 'scan' | 'confirm' | 'done';
-const STEP_INDEX: Record<Step, number> = { scan: 0, confirm: 1, done: 2 };
+// 'manual': an order taken on the phone, typed in instead of scanned.
+type Step = 'scan' | 'manual' | 'confirm' | 'done';
+const STEP_INDEX: Record<Step, number> = { scan: 0, manual: 0, confirm: 1, done: 2 };
 const PREP_OPTIONS = [10, 15, 20, 30, 40];
 
-function StepProgress({ step }: { step: Step }) {
+function StepProgress({ step, typed }: { step: Step; typed: boolean }) {
   const idx = STEP_INDEX[step];
-  const labels = ['Scan', 'Confirm'];
+  const labels = [typed ? 'Order details' : 'Scan', 'Confirm'];
   return (
     <View style={styles.progressWrap}>
       <View style={styles.progressBars}>
@@ -214,8 +215,11 @@ function StepProgress({ step }: { step: Step }) {
   );
 }
 
+type ManualForm = { name: string; phone: string; address: string; postcode: string; accessCode: string; total: string; note: string };
+const EMPTY_MANUAL: ManualForm = { name: '', phone: '', address: '', postcode: '', accessCode: '', total: '', note: '' };
+
 function NewOrderScreen() {
-  const { publishScannedOrder, scanReceipt, orders, drivers, restaurants, activeRestaurantId, setActiveScreen, algorithm, credits } =
+  const { publishScannedOrder, scanReceipt, draftManualOrder, orders, drivers, restaurants, activeRestaurantId, setActiveScreen, algorithm, credits } =
     useInThaRoute();
   const restaurant = restaurants.find((r) => r.id === activeRestaurantId) ?? restaurants[0];
   const myDrivers = drivers.filter(
@@ -250,6 +254,10 @@ function NewOrderScreen() {
   // If the chosen driver fills up meanwhile, fall back to the first one with room.
   const ownDriverId = ownDrivers.some((d) => d.id === pickedDriverId) ? pickedDriverId : ownDrivers[0]?.id;
   const [published, setPublished] = useState<LiveOrder | null>(null);
+  // A phone order: typed in, not scanned. Kept so "Back" from Confirm shows what was typed.
+  const [typed, setTyped] = useState(false);
+  const [manual, setManual] = useState<ManualForm>(EMPTY_MANUAL);
+  const [checking, setChecking] = useState(false);
 
   // Camera ("Scan receipt") or photo library ("Upload receipt"); the server reads it with OCR.
   const startScan = async (source: 'camera' | 'library') => {
@@ -259,6 +267,30 @@ function NewOrderScreen() {
     const draft = await scanReceipt(image);
     setScanning(false);
     if (!draft) return;
+    setTyped(false);
+    applyDraft(draft);
+  };
+
+  // "Continue" on a typed-in order: the server works out the distance and fee, as for a scan.
+  const checkManual = async () => {
+    if (checking) return;
+    setChecking(true);
+    const total = Number(manual.total.replace(/[£,\s]/g, ''));
+    const draft = await draftManualOrder({
+      customerName: manual.name.trim(),
+      customerPhone: manual.phone.trim(),
+      deliveryAddress: manual.address.trim(),
+      postcode: manual.postcode.trim(),
+      phoneAccessCode: manual.accessCode.trim(),
+      deliveryInstructions: manual.note.trim(),
+      orderTotalGbp: Number.isFinite(total) && total > 0 ? total : 0,
+    });
+    setChecking(false);
+    if (!draft) return;
+    applyDraft(draft);
+  };
+
+  const applyDraft = (draft: ReceiptTemplate) => {
     setTemplate(draft);
     setAddress(draft.deliveryAddress);
     setPostcode(draft.postcode);
@@ -300,7 +332,10 @@ function NewOrderScreen() {
     setPublished(null);
     setTemplate(null);
     setShowItems(false);
+    setTyped(false);
+    setManual(EMPTY_MANUAL);
   };
+  const setField = (key: keyof ManualForm) => (value: string) => setManual((m) => ({ ...m, [key]: value }));
 
   // Drivers load with the dashboard, so pick a default once they arrive.
   useEffect(() => {
@@ -348,7 +383,7 @@ function NewOrderScreen() {
               setActiveScreen('live_orders');
             }}
           />
-          <Button label="Scan another receipt" variant="secondary" onPress={reset} />
+          <Button label="New order" variant="secondary" onPress={reset} />
         </View>
       </Screen>
     );
@@ -356,7 +391,7 @@ function NewOrderScreen() {
 
   return (
     <Screen>
-      <StepProgress step={step} />
+      <StepProgress step={step} typed={typed} />
 
       {step === 'scan' && (
         <>
@@ -385,6 +420,96 @@ function NewOrderScreen() {
             disabled={scanning}
             onPress={() => startScan('library')}
           />
+          {/* No receipt: the order came in on the phone. */}
+          <Button
+            label="Type in a phone order"
+            icon="call-outline"
+            variant="secondary"
+            disabled={scanning}
+            onPress={() => {
+              setTyped(true);
+              setStep('manual');
+            }}
+            testID="type-order"
+          />
+        </>
+      )}
+
+      {step === 'manual' && (
+        <>
+          <Card>
+            <Text style={styles.cardTitle}>Phone order</Text>
+            <Field label="Customer name" value={manual.name} onChangeText={setField('name')} autoCapitalize="words" maxLength={120} testID="manual-name" />
+            <Field
+              label="Customer phone"
+              value={manual.phone}
+              onChangeText={setField('phone')}
+              keyboardType="phone-pad"
+              maxLength={40}
+              testID="manual-phone"
+            />
+            <Field
+              label="Delivery address"
+              value={manual.address}
+              onChangeText={setField('address')}
+              placeholder="House number and street"
+              maxLength={300}
+              testID="manual-address"
+            />
+            <View style={styles.twoCol}>
+              <View style={styles.flex1}>
+                <Field
+                  label="Postcode"
+                  value={manual.postcode}
+                  onChangeText={setField('postcode')}
+                  autoCapitalize="characters"
+                  maxLength={10}
+                  testID="manual-postcode"
+                />
+              </View>
+              <View style={styles.flex1}>
+                <Field label="Access code" value={manual.accessCode} onChangeText={setField('accessCode')} placeholder="Optional" maxLength={40} />
+              </View>
+            </View>
+            <Field
+              label="Order total (£)"
+              value={manual.total}
+              onChangeText={setField('total')}
+              keyboardType="decimal-pad"
+              placeholder="Optional"
+              maxLength={10}
+              testID="manual-total"
+            />
+            <Field
+              label="Note for the driver"
+              value={manual.note}
+              onChangeText={setField('note')}
+              placeholder="Optional"
+              multiline
+              maxLength={1000}
+            />
+          </Card>
+
+          <View style={styles.actions}>
+            <Button
+              label="Back"
+              variant="secondary"
+              onPress={() => {
+                setTyped(false);
+                setStep('scan');
+              }}
+              style={styles.flex1}
+            />
+            <Button
+              label="Continue"
+              icon="arrow-forward"
+              onPress={checkManual}
+              loading={checking}
+              disabled={checking || manual.address.trim().length < 3 || !manual.postcode.trim()}
+              style={styles.flex2}
+              testID="manual-continue"
+            />
+          </View>
         </>
       )}
 
@@ -444,13 +569,23 @@ function NewOrderScreen() {
               label="Note for the driver"
               value={note}
               onChangeText={setNote}
-              placeholder="No note on this receipt"
+              placeholder={typed ? 'No note' : 'No note on this receipt'}
               multiline
               maxLength={1000}
               testID="order-note"
             />
           </Card>
 
+          {template.items.length === 0 ? (
+            template.orderTotalGbp > 0 && (
+              <Card>
+                <View style={styles.rowBetween}>
+                  <Text style={styles.cardTitle}>Order total</Text>
+                  <Text style={styles.cardTitle}>{formatGbp(template.orderTotalGbp)}</Text>
+                </View>
+              </Card>
+            )
+          ) : (
           <Card onPress={() => setShowItems((v) => !v)}>
             <View style={styles.rowBetween}>
               <Text style={styles.cardTitle}>
@@ -476,6 +611,7 @@ function NewOrderScreen() {
                 </View>
               ))}
           </Card>
+          )}
 
           <Card>
             <Text style={styles.cardTitle}>Ready in</Text>
@@ -551,7 +687,7 @@ function NewOrderScreen() {
           {blockedByCredits && <OutOfCredits available={check.available} needed={check.needed} />}
 
           <View style={styles.actions}>
-            <Button label="Back" variant="secondary" onPress={() => setStep('scan')} style={styles.flex1} />
+            <Button label="Back" variant="secondary" onPress={() => setStep(typed ? 'manual' : 'scan')} style={styles.flex1} />
             <Button
               label="Post order"
               icon="send"

@@ -5,6 +5,7 @@ import {
   AlertCircle,
   ArrowLeftRight,
   Bike,
+  Camera,
   ChevronDown,
   Clock3,
   MapPin,
@@ -55,7 +56,7 @@ const STEP: Record<LiveOrder["status"], number> = {
 export function OrderCard({ order: o, index, compact }: { order: LiveOrder; index?: number; compact?: boolean }) {
   const { cancelOrder, releaseOrder } = useAdmin();
   const [open, setOpen] = useState(false);
-  const [dialog, setDialog] = useState<"cancel" | "release" | "receipt" | null>(null);
+  const [dialog, setDialog] = useState<"cancel" | "release" | "receipt" | "door" | null>(null);
 
   const live = isLive(o);
   const inHouse = o.dispatchType === "own_driver";
@@ -103,6 +104,11 @@ export function OrderCard({ order: o, index, compact }: { order: LiveOrder; inde
             {!compact && (
               <Badge tone={STATUS_TONE[o.status]} className="max-sm:!hidden">
                 {ADMIN_STATUS[o.status]}
+              </Badge>
+            )}
+            {o.leftAtDoor && (
+              <Badge tone="warning" className="max-sm:!hidden">
+                Left at door
               </Badge>
             )}
           </div>
@@ -243,8 +249,13 @@ export function OrderCard({ order: o, index, compact }: { order: LiveOrder; inde
         )}
       </AnimatePresence>
 
-      {(o.hasReceipt || withDriver || live) && (
+      {(o.hasReceipt || o.hasDeliveryPhoto || withDriver || live) && (
         <div className="flex flex-wrap gap-2 p-4">
+          {o.hasDeliveryPhoto && (
+            <Button size="sm" variant="secondary" icon={<Camera className="size-4" />} onClick={() => setDialog("door")}>
+              Door photo
+            </Button>
+          )}
           {o.hasReceipt && (
             <Button size="sm" variant="secondary" icon={<ReceiptText className="size-4" />} onClick={() => setDialog("receipt")}>
               Receipt
@@ -262,7 +273,7 @@ export function OrderCard({ order: o, index, compact }: { order: LiveOrder; inde
           )}
         </div>
       )}
-      {!o.hasReceipt && !withDriver && !live && <div className="h-4" />}
+      {!o.hasReceipt && !o.hasDeliveryPhoto && !withDriver && !live && <div className="h-4" />}
 
       <ConfirmDialog
         open={dialog === "release"}
@@ -293,6 +304,14 @@ export function OrderCard({ order: o, index, compact }: { order: LiveOrder; inde
         subtitle={shortName(o.restaurantName)}
       >
         {dialog === "receipt" && <FileViewer key={o.id} path={`/api/admin/orders/${o.id}/receipt`} name={`receipt-${o.externalOrderId}`} />}
+      </Modal>
+      <Modal
+        open={dialog === "door"}
+        onClose={() => setDialog(null)}
+        title="Left at the door"
+        subtitle="The customer didn’t answer. The driver’s photo of where the order was left."
+      >
+        {dialog === "door" && <FileViewer key={`${o.id}-door`} path={`/api/admin/orders/${o.id}/delivery-photo`} name={`door-${o.externalOrderId || o.id}`} />}
       </Modal>
     </motion.div>
   );

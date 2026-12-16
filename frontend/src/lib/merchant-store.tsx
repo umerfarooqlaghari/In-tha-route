@@ -46,6 +46,17 @@ export type SocketEvent = { type: string; [key: string]: any };
 
 export type Dispatch = "open_platform" | "own_driver" | "hybrid";
 
+/** What the staff type in for an order taken on the phone. */
+export interface ManualOrderFields {
+  customerName: string;
+  customerPhone: string;
+  deliveryAddress: string;
+  postcode: string;
+  phoneAccessCode: string;
+  deliveryInstructions: string;
+  orderTotalGbp: number;
+}
+
 export interface PostOrderInput {
   template: ReceiptTemplate;
   prepMinutes: number;
@@ -89,6 +100,8 @@ interface MerchantState {
   /** Listen to live socket events (chat uses this). */
   subscribe: (fn: (e: SocketEvent) => void) => () => void;
   scanReceipt: (file: File) => Promise<ReceiptTemplate>;
+  /** An order taken on the phone and typed in: a draft like a scanned one (distance, fee). */
+  draftManualOrder: (fields: ManualOrderFields) => Promise<ReceiptTemplate>;
   postOrder: (input: PostOrderInput) => Promise<LiveOrder>;
   markReady: (id: string) => Promise<boolean>;
   cancelOrder: (id: string) => Promise<boolean>;
@@ -351,6 +364,11 @@ export function MerchantProvider({ user, children }: { user: AuthUser; children:
     return draft;
   };
 
+  const draftManualOrder = async (fields: ManualOrderFields) => {
+    const { draft } = await api<{ draft: ReceiptTemplate }>("merchant", "POST", "/api/restaurant/orders/draft", fields);
+    return draft;
+  };
+
   const postOrder = async ({
     template,
     prepMinutes,
@@ -427,6 +445,7 @@ export function MerchantProvider({ user, children }: { user: AuthUser; children:
     logout: () => clearSession("merchant"),
     subscribe,
     scanReceipt,
+    draftManualOrder,
     postOrder,
     markReady: (id) => attempt("POST", `/api/restaurant/orders/${id}/ready`, undefined, "Marked ready"),
     cancelOrder: (id) => attempt("POST", `/api/restaurant/orders/${id}/cancel`, {}, "Order cancelled"),

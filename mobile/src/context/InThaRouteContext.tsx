@@ -22,7 +22,7 @@ import type { PickedImage } from '@/utils/pickImage';
 
 export type UserRole = 'restaurant' | 'driver' | 'admin';
 
-export type OrderSource = 'Deliveroo' | 'Uber Eats' | 'Eat Presto POS' | 'Just Eat' | 'Other';
+export type OrderSource = 'Deliveroo' | 'Uber Eats' | 'Eat Presto POS' | 'Just Eat' | 'Phone order' | 'Other';
 
 export type DriverPolicy = 'open_platform' | 'own_drivers' | 'hybrid';
 
@@ -35,6 +35,17 @@ export interface OrderItem {
 }
 
 /** A receipt read by OCR on the server: a draft order the staff check before posting. */
+/** What the staff type in for an order taken on the phone. */
+export interface ManualOrderFields {
+  customerName: string;
+  customerPhone: string;
+  deliveryAddress: string;
+  postcode: string;
+  phoneAccessCode: string;
+  deliveryInstructions: string;
+  orderTotalGbp: number;
+}
+
 export interface ReceiptTemplate {
   id: string;
   source: OrderSource;
@@ -137,6 +148,10 @@ export interface LiveOrder {
   attention?: 'no_driver' | 'late_delivery';
   /** The photo of the scanned receipt was kept and can be opened (a driver: only for orders in their run). */
   hasReceipt?: boolean;
+  /** The customer didn't answer and the driver left it at the door. */
+  leftAtDoor?: boolean;
+  /** The driver's photo of where it was left (merchant and admin only). */
+  hasDeliveryPhoto?: boolean;
   createdAtLabel: string;
   pickupCoords?: LatLng | null;
   dropoffCoords?: LatLng | null;
@@ -371,7 +386,7 @@ export interface RoleScreen {
 
 export const ROLE_SCREENS: Record<UserRole, RoleScreen[]> = {
   restaurant: [
-    { key: 'scan_receipt', title: 'New order', subtitle: 'Scan a receipt', icon: 'scan-outline' },
+    { key: 'scan_receipt', title: 'New order', subtitle: 'Scan a receipt or type one in', icon: 'scan-outline' },
     { key: 'live_orders', title: 'Live orders', subtitle: 'Prep timers & couriers', icon: 'time-outline' },
     { key: 'past_orders', title: 'Past orders', subtitle: 'Delivered orders', icon: 'receipt-outline' },
     { key: 'analytics', title: 'Analytics', subtitle: 'Sales, orders & trends', icon: 'stats-chart-outline' },
@@ -389,6 +404,7 @@ export const ROLE_SCREENS: Record<UserRole, RoleScreen[]> = {
     { key: 'earnings', title: 'Earnings', subtitle: 'Payouts & trips', icon: 'wallet-outline' },
     { key: 'order_history', title: 'Past orders', subtitle: 'Deliveries & pay', icon: 'receipt-outline' },
     { key: 'kyc_docs', title: 'Documents', subtitle: 'Licence, insurance & ID', icon: 'document-text-outline' },
+    { key: 'driver_guide', title: 'Driver guide', subtitle: 'How it works, step by step', icon: 'book-outline' },
     { key: 'account', title: 'Account', subtitle: 'Profile, password & delete', icon: 'person-circle-outline' },
   ],
   admin: [
@@ -495,6 +511,8 @@ interface InThaRouteContextType {
   acceptCurrentBatch: () => Promise<boolean>;
   declineCurrentBatch: () => Promise<boolean>;
   advanceActiveStop: () => Promise<boolean>;
+  /** Driver, at a drop-off: the customer didn't answer, so the order is left at the door with a photo. */
+  leaveAtDoor: (image: PickedImage) => Promise<boolean>;
   /** "Find new orders" / "Refresh": closes a finished run and asks for the next offer. */
   findNewOrders: () => Promise<boolean>;
   appendOrderToDriverBatch: (orderId: string) => Promise<{ ok: boolean; message: string }>;
@@ -508,6 +526,8 @@ interface InThaRouteContextType {
 
   // Restaurant
   scanReceipt: (image: PickedImage) => Promise<ReceiptTemplate | null>;
+  /** An order taken on the phone and typed in: a draft like a scanned one (distance, fee), to check and post. */
+  draftManualOrder: (fields: ManualOrderFields) => Promise<ReceiptTemplate | null>;
   publishScannedOrder: (params: {
     template: ReceiptTemplate;
     prepMinutes: number;
@@ -803,7 +823,7 @@ export function InThaRouteProvider({ children }: { children: React.ReactNode }) 
   const screens = useMemo(
     () =>
       role === 'driver' && driverApproval !== 'approved'
-        ? ROLE_SCREENS.driver.filter((s) => s.key === 'kyc_docs' || s.key === 'account')
+        ? ROLE_SCREENS.driver.filter((s) => s.key === 'kyc_docs' || s.key === 'driver_guide' || s.key === 'account')
         : ROLE_SCREENS[role],
     [role, driverApproval]
   );
@@ -838,6 +858,10 @@ export function InThaRouteProvider({ children }: { children: React.ReactNode }) 
   const acceptCurrentBatch = () => attempt(() => call('POST', '/api/driver/batch/accept'));
   const declineCurrentBatch = () => attempt(() => call('POST', '/api/driver/batch/decline'));
   const advanceActiveStop = () => attempt(() => call('POST', '/api/driver/batch/advance'));
+  const leaveAtDoor = (image: PickedImage) =>
+    attempt(() =>
+      call('POST', '/api/driver/batch/leave-at-door', { imageBase64: image.base64, mimeType: image.mimeType })
+    );
   const findNewOrders = () => attempt(() => call('POST', '/api/driver/batch/next'));
 
   const appendOrderToDriverBatch = async (orderId: string) => {
@@ -890,6 +914,18 @@ export function InThaRouteProvider({ children }: { children: React.ReactNode }) 
       return draft;
     } catch (err) {
       showError(err, 'Couldn’t read the receipt');
+      return null;
+    }
+  };
+
+  const draftManualOrder = async (fields: ManualOrderFields) => {
+    try {
+      const { draft } = await api<{ draft: ReceiptTemplate }>('POST', '/api/restaurant/orders/draft', fields);
+      registerPostcodeCoords(draft.restaurantPostcode, draft.pickupCoords);
+      registerPostcodeCoords(draft.postcode, draft.dropoffCoords);
+      return draft;
+    } catch (err) {
+      showError(err, 'Couldn’t check this order');
       return null;
     }
   };
@@ -1093,6 +1129,7 @@ export function InThaRouteProvider({ children }: { children: React.ReactNode }) 
         acceptCurrentBatch,
         declineCurrentBatch,
         advanceActiveStop,
+        leaveAtDoor,
         findNewOrders,
         appendOrderToDriverBatch,
         rejectPoolOrder,
@@ -1102,6 +1139,7 @@ export function InThaRouteProvider({ children }: { children: React.ReactNode }) 
         assignOrderToOwnDriver,
         uploadDriverKycDoc,
         scanReceipt,
+        draftManualOrder,
         publishScannedOrder,
         markOrderReady,
         cancelOrder,

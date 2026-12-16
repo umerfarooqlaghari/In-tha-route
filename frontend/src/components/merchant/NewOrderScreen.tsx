@@ -9,6 +9,7 @@ import {
   Clock3,
   ImageUp,
   Info,
+  Phone,
   ReceiptText,
   Repeat2,
   ScanLine,
@@ -33,10 +34,14 @@ const PREP_OPTIONS = [10, 15, 20, 30, 40];
 const defaultDispatch = (p?: DriverPolicy): Dispatch =>
   p === "own_drivers" ? "own_driver" : p === "hybrid" ? "hybrid" : "open_platform";
 
-type Step = "scan" | "confirm" | "done";
+// "manual": an order taken on the phone, typed in instead of scanned.
+type Step = "scan" | "manual" | "confirm" | "done";
+
+type ManualForm = { name: string; phone: string; address: string; postcode: string; accessCode: string; total: string; note: string };
+const EMPTY_MANUAL: ManualForm = { name: "", phone: "", address: "", postcode: "", accessCode: "", total: "", note: "" };
 
 export function NewOrderScreen() {
-  const { restaurant, drivers, data, orders, credits, scanReceipt, postOrder } = useMerchant();
+  const { restaurant, drivers, data, orders, credits, scanReceipt, draftManualOrder, postOrder } = useMerchant();
   const max = data?.algorithm.maxBatchSize ?? 3;
   const ownDrivers = drivers.filter((d) => (d.activeOrders ?? 0) < max);
   const platformAllowed = restaurant?.driverPolicy !== "own_drivers";
@@ -58,6 +63,11 @@ export function NewOrderScreen() {
   const [picked, setPicked] = useState<Dispatch>(defaultDispatch(restaurant?.driverPolicy));
   const [pickedDriverId, setPickedDriverId] = useState<string | undefined>();
   const [published, setPublished] = useState<LiveOrder | null>(null);
+  // A phone order: typed in, not scanned. Kept so "Back" from Confirm shows what was typed.
+  const [typed, setTyped] = useState(false);
+  const [manual, setManual] = useState<ManualForm>(EMPTY_MANUAL);
+  const [checking, setChecking] = useState(false);
+  const [manualError, setManualError] = useState<string | null>(null);
 
   // Follows the delivery setting if it changes while the page is open.
   const dispatch: Dispatch = !platformAllowed
@@ -84,24 +94,54 @@ export function NewOrderScreen() {
     setScanning(true);
     try {
       const draft = await scanReceipt(file);
-      setTemplate(draft);
-      setAddress(draft.deliveryAddress);
-      setPostcode(draft.postcode);
-      setAccessCode(draft.phoneAccessCode ?? "");
-      setNote(draft.deliveryInstructions ?? "");
-      setPrep(
-        PREP_OPTIONS.reduce((a, b) =>
-          Math.abs(b - draft.suggestedPrepMinutes) < Math.abs(a - draft.suggestedPrepMinutes) ? b : a
-        )
-      );
-      setShowItems(false);
-      setPostError(null);
-      setStep("confirm");
+      setTyped(false);
+      applyDraft(draft);
     } catch (err) {
       setScanError(errorMessage(err));
     } finally {
       setScanning(false);
     }
+  };
+
+  // "Continue" on a typed-in order: the server works out the distance and fee, as for a scan.
+  const checkManual = async () => {
+    if (checking) return;
+    setChecking(true);
+    setManualError(null);
+    const total = Number(manual.total.replace(/[£,\s]/g, ""));
+    try {
+      applyDraft(
+        await draftManualOrder({
+          customerName: manual.name.trim(),
+          customerPhone: manual.phone.trim(),
+          deliveryAddress: manual.address.trim(),
+          postcode: manual.postcode.trim(),
+          phoneAccessCode: manual.accessCode.trim(),
+          deliveryInstructions: manual.note.trim(),
+          orderTotalGbp: Number.isFinite(total) && total > 0 ? total : 0,
+        })
+      );
+    } catch (err) {
+      setManualError(errorMessage(err));
+    } finally {
+      setChecking(false);
+    }
+  };
+
+  const applyDraft = (draft: ReceiptTemplate) => {
+    setTemplate(draft);
+    setAddress(draft.deliveryAddress);
+    setPostcode(draft.postcode);
+    setAccessCode(draft.phoneAccessCode ?? "");
+    setNote(draft.deliveryInstructions ?? "");
+    setPrep(
+      PREP_OPTIONS.reduce((a, b) =>
+        Math.abs(b - draft.suggestedPrepMinutes) < Math.abs(a - draft.suggestedPrepMinutes) ? b : a
+      )
+    );
+    setShowItems(false);
+    setPostError(null);
+    setStep("confirm");
   };
 
   const fee = template?.estimatedFeeGbp ?? 0;
@@ -141,6 +181,9 @@ export function NewOrderScreen() {
     setTemplate(null);
     setPreview(null);
     setPostError(null);
+    setTyped(false);
+    setManual(EMPTY_MANUAL);
+    setManualError(null);
   };
 
   if (step === "done" && published) {
@@ -182,7 +225,7 @@ export function NewOrderScreen() {
               </Button>
             </Link>
             <Button variant="secondary" onClick={reset}>
-              Scan another receipt
+              New order
             </Button>
           </div>
         </Card>
@@ -190,9 +233,30 @@ export function NewOrderScreen() {
     );
   }
 
+  if (step === "manual") {
+    return (
+      <ManualStep
+        form={manual}
+        onChange={setManual}
+        checking={checking}
+        error={manualError}
+        onBack={() => {
+          setTyped(false);
+          setManualError(null);
+          setStep("scan");
+        }}
+        onContinue={checkManual}
+      />
+    );
+  }
+
   if (step === "scan" || !template) {
     return (
       <ScanStep
+        onManual={() => {
+          setTyped(true);
+          setStep("manual");
+        }}
         scanning={scanning}
         preview={preview}
         error={scanError}
@@ -214,7 +278,7 @@ export function NewOrderScreen() {
 
   return (
     <div className="space-y-5">
-      <StepProgress step={1} />
+      <StepProgress step={1} typed={typed} />
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_400px]">
         {/* Order details */}
         <div className="space-y-5">
@@ -263,12 +327,20 @@ export function NewOrderScreen() {
                 maxLength={1000}
                 rows={3}
                 onChange={(e) => setNote(e.target.value)}
-                placeholder="No note on this receipt"
+                placeholder={typed ? "No note" : "No note on this receipt"}
                 className="w-full resize-none rounded-2xl border border-line-strong bg-surface px-4 py-3 text-[15px] text-ink outline-none transition placeholder:text-ink-3/70 hover:border-ink-3 focus:border-ink focus:shadow-[0_0_0_4px_rgb(20_21_26/0.06)]"
               />
             </div>
           </Card>
 
+          {template.items.length === 0 ? (
+            template.orderTotalGbp > 0 && (
+              <Card className="flex items-center justify-between gap-3 px-6 py-5">
+                <span className="font-bold text-ink">Order total</span>
+                <span className="font-bold text-ink tabular">{formatGbp(template.orderTotalGbp)}</span>
+              </Card>
+            )
+          ) : (
           <Card className="overflow-hidden">
             <button onClick={() => setShowItems((v) => !v)} className="flex w-full items-center justify-between gap-3 px-6 py-5 text-left">
               <span className="font-bold text-ink">
@@ -295,6 +367,7 @@ export function NewOrderScreen() {
               )}
             </AnimatePresence>
           </Card>
+          )}
         </div>
 
         {/* Dispatch and post */}
@@ -425,7 +498,7 @@ export function NewOrderScreen() {
           )}
 
           <div className="flex gap-3">
-            <Button variant="secondary" icon={<ArrowLeft className="size-4" />} onClick={() => setStep("scan")}>
+            <Button variant="secondary" icon={<ArrowLeft className="size-4" />} onClick={() => setStep(typed ? "manual" : "scan")}>
               Back
             </Button>
             <Button
@@ -447,12 +520,14 @@ export function NewOrderScreen() {
 }
 
 function ScanStep({
+  onManual,
   scanning,
   preview,
   error,
   onFile,
   credits,
 }: {
+  onManual: () => void;
   scanning: boolean;
   preview: string | null;
   error: string | null;
@@ -477,7 +552,7 @@ function ScanStep({
 
   return (
     <div className="space-y-5">
-      <StepProgress step={0} />
+      <StepProgress step={0} typed={false} />
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
         <Card className="p-6">
           <div
@@ -531,6 +606,10 @@ function ScanStep({
             </Button>
             <Button size="lg" variant="secondary" icon={<Camera className="size-5" />} disabled={scanning} onClick={() => cameraRef.current?.click()}>
               Take a photo
+            </Button>
+            {/* No receipt: the order came in on the phone. */}
+            <Button size="lg" variant="secondary" className="sm:col-span-2" icon={<Phone className="size-5" />} disabled={scanning} onClick={onManual}>
+              Type in a phone order
             </Button>
           </div>
           <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { onFile(e.target.files?.[0]); e.target.value = ""; }} />
@@ -587,8 +666,8 @@ function ScanStep({
   );
 }
 
-function StepProgress({ step }: { step: 0 | 1 }) {
-  const labels = ["Scan", "Confirm"];
+function StepProgress({ step, typed }: { step: 0 | 1; typed: boolean }) {
+  const labels = [typed ? "Order details" : "Scan", "Confirm"];
   return (
     <div className="rounded-3xl border border-line bg-surface p-4 shadow-[var(--shadow-card)]">
       <div className="flex gap-2">
@@ -601,6 +680,82 @@ function StepProgress({ step }: { step: 0 | 1 }) {
       <p className="mt-2 text-[13px] font-semibold text-ink-3">
         Step {step + 1} of 2 · {labels[step]}
       </p>
+    </div>
+  );
+}
+
+/** An order taken on the phone: the staff type in who it is for and where it goes. */
+function ManualStep({
+  form,
+  onChange,
+  checking,
+  error,
+  onBack,
+  onContinue,
+}: {
+  form: ManualForm;
+  onChange: (f: ManualForm) => void;
+  checking: boolean;
+  error: string | null;
+  onBack: () => void;
+  onContinue: () => void;
+}) {
+  const set = (key: keyof ManualForm) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+    onChange({ ...form, [key]: key === "postcode" ? e.target.value.toUpperCase() : e.target.value });
+  const ready = form.address.trim().length >= 3 && !!form.postcode.trim();
+  return (
+    <div className="space-y-5">
+      <StepProgress step={0} typed />
+      <Card className="mx-auto max-w-2xl space-y-4 p-6">
+        <p className="flex items-center gap-2 font-bold text-ink">
+          <Phone className="size-4 text-brand" /> Phone order
+        </p>
+        <form
+          className="space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (ready) onContinue();
+          }}
+        >
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Customer name" value={form.name} onChange={set("name")} maxLength={120} autoComplete="off" />
+            <Field label="Customer phone" type="tel" value={form.phone} onChange={set("phone")} maxLength={40} autoComplete="off" />
+          </div>
+          <Field label="Delivery address" value={form.address} onChange={set("address")} placeholder="House number and street" maxLength={300} autoComplete="off" />
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Field label="Postcode" value={form.postcode} onChange={set("postcode")} maxLength={10} autoComplete="off" />
+            <Field label="Access code" value={form.accessCode} onChange={set("accessCode")} placeholder="Optional" maxLength={40} autoComplete="off" />
+            <Field label="Order total (£)" inputMode="decimal" value={form.total} onChange={set("total")} placeholder="Optional" maxLength={10} autoComplete="off" />
+          </div>
+          <div className="space-y-1.5">
+            <label htmlFor="manual-note" className="block text-[13px] font-semibold text-ink-2">
+              Note for the driver
+            </label>
+            <textarea
+              id="manual-note"
+              value={form.note}
+              maxLength={1000}
+              rows={3}
+              onChange={set("note")}
+              placeholder="Optional"
+              className="w-full resize-none rounded-2xl border border-line-strong bg-surface px-4 py-3 text-[15px] text-ink outline-none transition placeholder:text-ink-3/70 hover:border-ink-3 focus:border-ink focus:shadow-[0_0_0_4px_rgb(20_21_26/0.06)]"
+            />
+          </div>
+          {error && (
+            <p className="rounded-2xl bg-brand-soft p-3 text-sm font-medium text-brand" role="alert">
+              {error}
+            </p>
+          )}
+          <div className="flex gap-3">
+            <Button type="button" variant="secondary" icon={<ArrowLeft className="size-4" />} onClick={onBack}>
+              Back
+            </Button>
+            <Button type="submit" className="flex-1" size="lg" loading={checking} disabled={!ready || checking}>
+              Continue
+            </Button>
+          </div>
+        </form>
+      </Card>
     </div>
   );
 }

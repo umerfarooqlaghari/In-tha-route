@@ -108,6 +108,9 @@ function toLiveOrder(row, { view, now = new Date(), maskDelivered = false, nextP
     poolSecondsLeft: inPool(row) && row.pool_expires_at ? Math.max(0, Math.ceil((row.pool_expires_at - now) / 1000)) : undefined,
     // The scanned receipt photo. A driver gets it for the orders in their run, never in the pool.
     hasReceipt: pool ? undefined : Boolean(row.receipt_file_id),
+    // The customer didn't answer and the driver left it at the door, with a photo of where.
+    leftAtDoor: Boolean(row.left_at_door),
+    hasDeliveryPhoto: view === 'restaurant' || view === 'admin' ? Boolean(row.delivery_photo_file_id) : undefined,
     createdAtLabel: timeAgo(row.created_at, now),
     pickupCoords: coordsOf(row.pickup_latitude, row.pickup_longitude),
     dropoffCoords: coordsOf(row.dropoff_latitude, row.dropoff_longitude),
@@ -347,6 +350,17 @@ async function getReceiptFile(orderId, { restaurantId, anyRestaurant = false } =
   return files.getFile(rows[0].receipt_file_id);
 }
 
+/** The driver's photo of where an order was left at the door: for its merchant, or any order for admins. */
+async function getDeliveryPhoto(orderId, { restaurantId, anyRestaurant = false } = {}) {
+  if (!anyRestaurant && !restaurantId) return null;
+  const { rows } = await db.query(
+    `SELECT delivery_photo_file_id FROM orders WHERE id = $1 AND ($2::uuid IS NULL OR restaurant_id = $2)`,
+    [orderId, anyRestaurant ? null : restaurantId]
+  );
+  if (!rows[0] || !rows[0].delivery_photo_file_id) return null;
+  return files.getFile(rows[0].delivery_photo_file_id);
+}
+
 /**
  * The receipt photo for a driver: only while the order is in their current run (offered,
  * accepted, or just finished and still on their screen). Past deliveries and pool orders are not.
@@ -580,6 +594,7 @@ module.exports = {
   locateDropoff,
   createOrder,
   getReceiptFile,
+  getDeliveryPhoto,
   getReceiptFileForDriver,
   markReady,
 };

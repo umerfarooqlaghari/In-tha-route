@@ -28,7 +28,7 @@ app.post(
   })
 );
 
-// Photo uploads (receipts, driver documents) arrive as base64 JSON and need more room.
+// Photo uploads (receipts, driver documents, left-at-door photos) arrive as base64 JSON and need more room.
 const smallJson = express.json({ limit: '100kb' });
 const photoJson = express.json({ limit: '12mb' });
 // Ad images and videos (Ads Manager) are sent as raw bytes with their own Content-Type.
@@ -36,7 +36,7 @@ const adMedia = express.raw({ type: () => true, limit: '31mb' });
 app.use((req, res, next) =>
   (req.path === '/api/admin/ads/media'
     ? adMedia
-    : /\/(receipts\/scan|documents\/[^/]+\/upload)$/.test(req.path)
+    : /\/(receipts\/scan|documents\/[^/]+\/upload|batch\/leave-at-door)$/.test(req.path)
       ? photoJson
       : smallJson)(req, res, next)
 );

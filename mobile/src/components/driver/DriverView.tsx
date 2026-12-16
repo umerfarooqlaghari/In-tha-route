@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Animated, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LiveMap, MapPin } from '@/components/LiveMap';
@@ -28,7 +28,8 @@ import { showPhone, useChat } from '@/context/ChatContext';
 import { api } from '@/services/apiClient';
 import { errorMessage } from '@/context/InThaRouteContext';
 import { UploadedFile } from '@/components/UploadedFile';
-import { chooseDocument } from '@/utils/pickImage';
+import { chooseDocument, chooseImage, PickedImage, pickImage } from '@/utils/pickImage';
+import { DriverGuideScreen, driverGuideSeen, markDriverGuideSeen } from '@/components/driver/DriverGuide';
 import { decodePolyline } from '@/utils/polyline';
 import { openNavigation } from '@/utils/navigationApps';
 import { AccountScreen } from '@/components/AccountScreen';
@@ -36,8 +37,25 @@ import { AccountScreen } from '@/components/AccountScreen';
 const C = Brand.colors;
 
 export function DriverView() {
-  const { activeScreen } = useInThaRoute();
+  const { activeScreen, setActiveScreen } = useInThaRoute();
+
+  // The guide opens by itself the first time a driver uses the app on this phone.
+  useEffect(() => {
+    let cancelled = false;
+    driverGuideSeen().then((seen) => {
+      if (seen || cancelled) return;
+      markDriverGuideSeen();
+      setActiveScreen('driver_guide');
+    });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the driver app opens
+  }, []);
+
   switch (activeScreen) {
+    case 'driver_guide':
+      return <DriverGuideScreen />;
     case 'account':
       return <AccountScreen />;
     case 'open_pool':
@@ -131,6 +149,7 @@ function DriveScreen() {
     acceptCurrentBatch,
     declineCurrentBatch,
     advanceActiveStop,
+    leaveAtDoor,
     findNewOrders,
     setActiveScreen,
     isOnline: online,
@@ -148,6 +167,27 @@ function DriveScreen() {
   const [sheetHeight, setSheetHeight] = useState(320);
   const [receiptOrder, setReceiptOrder] = useState<LiveOrder | null>(null);
   const toggleOnline = () => run('online', () => setOnline(!online));
+
+  // The customer didn't answer: a photo of the order where it was left, then the drop-off is done.
+  const leaveAtTheDoor = async () => {
+    const go = await new Promise<boolean>((resolve) =>
+      Alert.alert(
+        'Customer didn’t answer?',
+        'Leave the order somewhere safe and take a photo of it there. The restaurant can see the photo.',
+        [
+          { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
+          { text: 'Take photo', onPress: () => resolve(true) },
+        ],
+        { cancelable: true, onDismiss: () => resolve(false) }
+      )
+    );
+    if (!go) return;
+    const image: PickedImage | null = __DEV__
+      ? // A development build on the simulator has no camera, so it may pick a photo instead.
+        await chooseImage('Photo of where you left it')
+      : await pickImage('camera');
+    if (image) await leaveAtDoor(image);
+  };
 
   const navigating = driverBatchStatus === 'accepted_navigating' && batch.length > 0;
   const offered = driverBatchStatus === 'offered' && batch.length > 0;
@@ -375,6 +415,17 @@ function DriveScreen() {
                 style={styles.flex1}
               />
             </View>
+            {current.type === 'dropoff' && (
+              <Button
+                label="No answer – leave at door"
+                icon="camera-outline"
+                variant="secondary"
+                loading={busy === 'door'}
+                disabled={!!busy}
+                onPress={() => run('door', leaveAtTheDoor)}
+                testID="leave-at-door"
+              />
+            )}
           </View>
         ) : completed ? (
           <View style={[styles.sheetBody, styles.center]}>

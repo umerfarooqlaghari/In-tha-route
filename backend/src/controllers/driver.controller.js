@@ -2,6 +2,7 @@ const db = require('../config/db');
 const { parse } = require('../middleware/validate');
 const dispatch = require('../services/dispatch.service');
 const drivers = require('../services/driver.service');
+const files = require('../services/file.service');
 const geo = require('../services/geo.service');
 const kyc = require('../services/kyc.service');
 const orders = require('../services/order.service');
@@ -181,6 +182,24 @@ async function advanceStop(req, res) {
   res.json({ dashboard: await buildDashboard(req.user) });
 }
 
+/**
+ * "Customer didn't answer - leave at door": the driver's photo of where the order was left,
+ * then the drop-off is done. The merchant and admins can see the photo.
+ */
+async function leaveAtDoor(req, res) {
+  const { imageBase64, mimeType } = parse(v.imageSchema, req.body);
+  const photoId = await files.saveImage({ imageBase64, mimeType, ownerUserId: req.user.id, folder: 'delivery' });
+  let done;
+  try {
+    done = await dispatch.advance(req.user.driver_id, { leftAtDoorPhotoId: photoId });
+  } catch (err) {
+    await files.deleteFile(photoId).catch(() => {});
+    throw err;
+  }
+  push.later(() => push.orderUpdate([done.orderId], done.kind));
+  res.json({ dashboard: await buildDashboard(req.user) });
+}
+
 /** "Find new orders" / "Refresh". */
 async function nextBatch(req, res) {
   await dispatch.acknowledgeCompleted(req.user.driver_id);
@@ -256,6 +275,7 @@ module.exports = {
   acceptBatch,
   declineBatch,
   advanceStop,
+  leaveAtDoor,
   nextBatch,
   addPoolOrder,
   addPoolGroup,

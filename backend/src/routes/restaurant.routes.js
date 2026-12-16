@@ -16,8 +16,10 @@ router.get('/dashboard', h(c.dashboard)); // orders, in-house drivers, policy, f
 router.get('/history', h(c.orderHistory)); // delivered orders
 router.get('/analytics', h(c.orderAnalytics)); // ?days=7|30|90
 router.post('/receipts/scan', scanLimiter, h(c.scanReceipt)); // photo -> draft order (OCR)
+router.post('/orders/draft', h(c.manualDraft)); // typed-in (phone) order -> draft with distance and fee
 router.post('/orders', h(c.createOrder)); // post an order
 router.get('/orders/:id/receipt', h(c.orderReceipt)); // the scanned receipt photo
+router.get('/orders/:id/delivery-photo', h(c.deliveryPhoto)); // driver's photo: order left at the door
 router.post('/orders/:id/ready', h(c.markOrderReady)); // "Mark ready"
 router.post('/orders/:id/cancel', h(c.cancelOrder)); // before the driver collects it
 router.post('/orders/:id/find-drivers', h(c.findDriversAgain)); // nobody took it: back into the pool

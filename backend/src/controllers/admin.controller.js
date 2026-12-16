@@ -126,6 +126,15 @@ async function releaseOrder(req, res) {
 }
 
 /** The receipt photo an order was scanned from. */
+/** The driver's photo of where the order was left at the door. */
+async function deliveryPhoto(req, res) {
+  const file = await orders.getDeliveryPhoto(parse(v.uuidSchema, req.params.id), { anyRestaurant: true });
+  if (!file) throw new AppError(404, 'FILE_NOT_FOUND', 'No delivery photo was taken for this order.');
+  res.set('Content-Type', file.mime_type);
+  res.set('Cache-Control', 'private, no-store');
+  res.send(file.data);
+}
+
 async function orderReceipt(req, res) {
   const file = await orders.getReceiptFile(parse(v.uuidSchema, req.params.id), { anyRestaurant: true });
   if (!file) throw new AppError(404, 'FILE_NOT_FOUND', 'No receipt photo was saved for this order.');
@@ -163,6 +172,7 @@ module.exports = {
   cancelOrder,
   releaseOrder,
   orderReceipt,
+  deliveryPhoto,
   updateDocumentExpiry,
   documentFile,
 };

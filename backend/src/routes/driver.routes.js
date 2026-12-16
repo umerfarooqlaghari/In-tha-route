@@ -23,6 +23,7 @@ router.delete('/location', approved, h(c.clearLocation)); // the driver turned l
 router.post('/batch/accept', approved, h(c.acceptBatch));
 router.post('/batch/decline', approved, h(c.declineBatch));
 router.post('/batch/advance', approved, h(c.advanceStop)); // "Picked up" / "Delivered"
+router.post('/batch/leave-at-door', approved, h(c.leaveAtDoor)); // customer didn't answer: photo, then delivered
 router.post('/batch/next', approved, h(c.nextBatch)); // "Find new orders" / "Refresh"
 router.post('/pool/:id/add', approved, h(c.addPoolOrder)); // add a pool order to my route
 router.post('/pool-group/add', approved, h(c.addPoolGroup)); // take a double or triple delivery in one go

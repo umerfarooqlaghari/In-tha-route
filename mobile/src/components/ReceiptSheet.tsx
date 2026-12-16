@@ -15,25 +15,30 @@ const C = Brand.colors;
  * and a driver only those of the orders in their current run.
  */
 export type ReceiptViewer = 'restaurant' | 'admin' | 'driver';
+/** receipt: the scanned receipt. delivery: the driver's photo of where the order was left at the door. */
+export type OrderPhotoKind = 'receipt' | 'delivery';
 
 export function ReceiptSheet({
   order,
   as,
+  kind = 'receipt',
   onClose,
 }: {
   order: LiveOrder | null;
   as: ReceiptViewer;
+  kind?: OrderPhotoKind;
   onClose: () => void;
 }) {
+  const title = !order ? '' : kind === 'delivery' ? 'Left at the door' : `Receipt ${order.externalOrderId}`.trim();
   return (
-    <Sheet visible={!!order} onClose={onClose} title={order ? `Receipt ${order.externalOrderId}`.trim() : ''}>
-      {order && <ReceiptPhoto key={order.id} orderId={order.id} as={as} />}
+    <Sheet visible={!!order} onClose={onClose} title={title}>
+      {order && <ReceiptPhoto key={`${order.id}:${kind}`} orderId={order.id} as={as} kind={kind} />}
     </Sheet>
   );
 }
 
 /** Fetched with the signed-in user's token; the photo is never public. */
-function ReceiptPhoto({ orderId, as }: { orderId: string; as: ReceiptViewer }) {
+function ReceiptPhoto({ orderId, as, kind }: { orderId: string; as: ReceiptViewer; kind: OrderPhotoKind }) {
   const [token, setToken] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -50,15 +55,17 @@ function ReceiptPhoto({ orderId, as }: { orderId: string; as: ReceiptViewer }) {
   return (
     <View style={styles.wrap}>
       {failed ? (
-        <Text style={styles.muted}>The receipt photo couldn’t be loaded.</Text>
+        <Text style={styles.muted}>
+          {kind === 'delivery' ? 'The delivery photo couldn’t be loaded.' : 'The receipt photo couldn’t be loaded.'}
+        </Text>
       ) : token ? (
         <Image
           style={styles.photo}
           resizeMode="contain"
-          accessibilityLabel="Receipt photo"
+          accessibilityLabel={kind === 'delivery' ? 'Photo of where the order was left' : 'Receipt photo'}
           onError={() => setFailed(true)}
           source={{
-            uri: `${API_URL}/api/${as}/orders/${orderId}/receipt`,
+            uri: `${API_URL}/api/${as}/orders/${orderId}/${kind === 'delivery' ? 'delivery-photo' : 'receipt'}`,
             headers: { Authorization: `Bearer ${token}` },
           }}
         />

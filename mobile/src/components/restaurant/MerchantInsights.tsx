@@ -155,6 +155,7 @@ export function PastOrdersScreen() {
   const [error, setError] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [receiptOrder, setReceiptOrder] = useState<LiveOrder | null>(null);
+  const [doorPhotoOrder, setDoorPhotoOrder] = useState<LiveOrder | null>(null);
 
   const fetchPage = async (before?: string) => {
     try {
@@ -242,6 +243,7 @@ export function PastOrdersScreen() {
                   open={openId === o.id}
                   onToggle={() => toggle(o.id)}
                   onReceipt={() => setReceiptOrder(o)}
+                  onDoorPhoto={() => setDoorPhotoOrder(o)}
                 />
               </View>
             ))}
@@ -256,6 +258,7 @@ export function PastOrdersScreen() {
       )}
 
       <ReceiptSheet order={receiptOrder} as="restaurant" onClose={() => setReceiptOrder(null)} />
+      <ReceiptSheet order={doorPhotoOrder} as="restaurant" kind="delivery" onClose={() => setDoorPhotoOrder(null)} />
     </Screen>
   );
 }
@@ -278,11 +281,13 @@ function PastOrderRow({
   open,
   onToggle,
   onReceipt,
+  onDoorPhoto,
 }: {
   order: PastOrder;
   open: boolean;
   onToggle: () => void;
   onReceipt: () => void;
+  onDoorPhoto: () => void;
 }) {
   const ownDriver = o.assignedDriverType === 'restaurant_own';
   const cancelled = o.status === 'cancelled';
@@ -297,6 +302,7 @@ function PastOrderRow({
         <View style={styles.flexText}>
           <View style={styles.rowGap}>
             <SourceBadge source={o.source} />
+            {o.leftAtDoor && <Badge label="Left at door" tone="warning" icon="camera-outline" />}
             <Text style={styles.muted} numberOfLines={1}>
               {o.externalOrderId}
             </Text>
@@ -362,6 +368,12 @@ function PastOrderRow({
             {!cancelled && <KeyValue label="Posted to delivered" value={minutes(o.totalMinutes)} />}
           </View>
 
+          {o.leftAtDoor && (
+            <KeyValue label="Delivery" value="Customer didn’t answer · left at the door" />
+          )}
+          {o.hasDeliveryPhoto && (
+            <Button label="View door photo" icon="camera-outline" variant="secondary" onPress={onDoorPhoto} testID="door-photo" />
+          )}
           {o.hasReceipt && <Button label="View receipt" icon="document-text-outline" variant="secondary" onPress={onReceipt} />}
         </View>
       )}

@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from "motion/react";
 import {
   Activity,
   Bike,
+  Camera,
   CheckCheck,
   ChevronDown,
   Flame,
@@ -63,6 +64,7 @@ export function PastOrdersScreen() {
   const [error, setError] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<PastOrder | null>(null);
+  const [doorPhoto, setDoorPhoto] = useState<PastOrder | null>(null);
   const [query, setQuery] = useState("");
 
   const fetchPage = async (before?: string) => {
@@ -169,6 +171,7 @@ export function PastOrdersScreen() {
                 open={openId === o.id}
                 onToggle={() => setOpenId((c) => (c === o.id ? null : o.id))}
                 onReceipt={() => setReceipt(o)}
+                onDoorPhoto={() => setDoorPhoto(o)}
               />
             ))}
           </Card>
@@ -188,6 +191,21 @@ export function PastOrdersScreen() {
           <FileViewer key={receipt.id} portal="merchant" path={`/api/restaurant/orders/${receipt.id}/receipt`} name={`receipt-${receipt.externalOrderId}`} />
         )}
       </Modal>
+      <Modal
+        open={!!doorPhoto}
+        onClose={() => setDoorPhoto(null)}
+        title="Left at the door"
+        subtitle="The customer didn’t answer. The driver’s photo of where the order was left."
+      >
+        {doorPhoto && (
+          <FileViewer
+            key={`${doorPhoto.id}-door`}
+            portal="merchant"
+            path={`/api/restaurant/orders/${doorPhoto.id}/delivery-photo`}
+            name={`door-${doorPhoto.externalOrderId || doorPhoto.id}`}
+          />
+        )}
+      </Modal>
     </div>
   );
 }
@@ -197,11 +215,13 @@ function PastOrderRow({
   open,
   onToggle,
   onReceipt,
+  onDoorPhoto,
 }: {
   order: PastOrder;
   open: boolean;
   onToggle: () => void;
   onReceipt: () => void;
+  onDoorPhoto: () => void;
 }) {
   const own = o.assignedDriverType === "restaurant_own";
   const cancelled = o.status === "cancelled";
@@ -212,6 +232,7 @@ function PastOrderRow({
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-2">
             <SourceTag source={o.source} />
+            {o.leftAtDoor && <Badge tone="warning">Left at door</Badge>}
             <span className="truncate text-sm text-ink-3">{o.externalOrderId}</span>
           </span>
           <span className="mt-1 block truncate font-bold text-ink">{o.customerName || "Customer"}</span>
@@ -258,6 +279,16 @@ function PastOrderRow({
                   {!cancelled && <KV label="On the road" value={minutes(o.deliveryMinutes)} />}
                   {!cancelled && <KV label="Posted to delivered" value={minutes(o.totalMinutes)} />}
                 </div>
+                {o.leftAtDoor && (
+                  <p className="rounded-2xl bg-warning-soft px-4 py-3 text-sm font-semibold text-warning">
+                    The customer didn’t answer, so the driver left it at the door.
+                  </p>
+                )}
+                {o.hasDeliveryPhoto && (
+                  <Button variant="secondary" className="w-full" icon={<Camera className="size-4" />} onClick={onDoorPhoto}>
+                    View door photo
+                  </Button>
+                )}
                 {o.hasReceipt && (
                   <Button variant="secondary" className="w-full" icon={<ReceiptText className="size-4" />} onClick={onReceipt}>
                     View receipt

@@ -322,9 +322,11 @@ async function decline(driverId, { remember = true } = {}) {
 /**
  * Completes the current stop ("Picked up" / "Delivered") and moves to the next.
  * Completing the last drop-off completes the batch.
+ * `leftAtDoorPhotoId`: the customer didn't answer and the order was left at the door; the
+ * driver's photo of it. Only for a drop-off.
  * @returns {Promise<{orderId: string, kind: 'picked_up' | 'delivered'}>}
  */
-async function advance(driverId) {
+async function advance(driverId, { leftAtDoorPhotoId } = {}) {
   return db.withTransaction(async (client) => {
     const batch = await openBatch(client, driverId, { lock: true });
     if (!batch || batch.status !== 'accepted') {
@@ -340,14 +342,18 @@ async function advance(driverId) {
       throw new AppError(409, 'NO_ACTIVE_BATCH', 'You have no delivery in progress.');
     }
 
+    if (leftAtDoorPhotoId && index < n) {
+      throw new AppError(409, 'NOT_A_DROPOFF', 'Collect the order first. Leaving it at the door is for the drop-off.');
+    }
     if (index < n) {
       await client.query(`UPDATE orders SET status = 'picked_up', picked_up_at = now() WHERE id = $1`, [orders[index].id]);
     } else {
       await client.query(
         `UPDATE orders SET status = 'delivered', delivered_at = now(),
-                picked_up_at = coalesce(picked_up_at, now())
+                picked_up_at = coalesce(picked_up_at, now()),
+                left_at_door = $2, delivery_photo_file_id = $3
           WHERE id = $1`,
-        [orders[index - n].id]
+        [orders[index - n].id, Boolean(leftAtDoorPhotoId), leftAtDoorPhotoId || null]
       );
       await client.query(
         'UPDATE driver_profiles SET completed_deliveries = completed_deliveries + 1 WHERE id = $1',
