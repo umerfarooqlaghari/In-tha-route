@@ -106,6 +106,7 @@ const toAdminAd = (row) => ({
     : null,
   placements: row.placements,
   isActive: row.is_active,
+  claimUrl: row.claim_url,
   status: statusOf(row),
   createdAt: row.created_at,
 });
@@ -132,8 +133,8 @@ async function create(input, adminUserId) {
   const where = input.postcode ? await locate(input.postcode) : null;
   const { rows } = await db.query(
     `INSERT INTO ads (title, media_file_id, media_type, starts_at, ends_at, postcode, latitude, longitude,
-                      radius_miles, target_user_id, placements, is_active, created_by)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING id`,
+                      radius_miles, target_user_id, placements, is_active, created_by, claim_url)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING id`,
     [
       input.title,
       input.mediaFileId,
@@ -148,6 +149,7 @@ async function create(input, adminUserId) {
       input.placements,
       input.isActive ?? true,
       adminUserId,
+      input.claimUrl ?? null,
     ]
   );
   return getForAdmin(rows[0].id);
@@ -172,6 +174,7 @@ async function update(id, input) {
     target_user_id: input.userId !== undefined ? input.userId || null : ad.target_user_id,
     placements: input.placements ?? ad.placements,
     is_active: input.isActive ?? ad.is_active,
+    claim_url: input.claimUrl !== undefined ? input.claimUrl : ad.claim_url,
   };
   if (next.ends_at && new Date(next.ends_at) <= new Date(next.starts_at)) {
     throw new AppError(400, 'VALIDATION_ERROR', 'The end time must be after the publication time.');
@@ -188,11 +191,12 @@ async function update(id, input) {
   await db.query(
     `UPDATE ads SET title = $2, media_file_id = $3, media_type = $4, starts_at = $5, ends_at = $6, postcode = $7,
             latitude = $8, longitude = $9, radius_miles = $10, target_user_id = $11, placements = $12,
-            is_active = $13, updated_at = now()
+            is_active = $13, claim_url = $14, updated_at = now()
       WHERE id = $1`,
     [
       id, next.title, next.media_file_id, next.media_type, next.starts_at, next.ends_at, next.postcode,
       next.latitude, next.longitude, next.radius_miles, next.target_user_id, next.placements, next.is_active,
+      next.claim_url,
     ]
   );
   if (next.media_file_id !== ad.media_file_id) await files.deleteFile(ad.media_file_id);
@@ -266,6 +270,7 @@ async function forUser(user) {
       // Screen keys without the role, as the app names them: 'open_pool', 'live_orders'.
       screens: r.placements.filter((k) => mine.includes(k)).map((k) => k.split('.')[1]),
       endsAt: r.ends_at,
+      claimUrl: r.claim_url,
     }));
 }
 

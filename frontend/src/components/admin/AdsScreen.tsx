@@ -6,6 +6,7 @@ import {
   CalendarClock,
   Film,
   ImagePlus,
+  Link2,
   MapPin,
   Megaphone,
   Pencil,
@@ -192,6 +193,16 @@ export function AdsScreen() {
                       <UserRound className="mt-0.5 size-4 shrink-0 text-ink-3" />
                       <span className="truncate">{ad.user ? `${ad.user.name} (${ad.user.email})` : "Everyone"}</span>
                     </p>
+                    <p className="flex items-start gap-2">
+                      <Link2 className="mt-0.5 size-4 shrink-0 text-ink-3" />
+                      {ad.claimUrl ? (
+                        <a href={ad.claimUrl} target="_blank" rel="noopener noreferrer" className="truncate text-brand hover:underline">
+                          {ad.claimUrl.replace(/^https?:\/\//, "")}
+                        </a>
+                      ) : (
+                        <span>No claim link · “No thanks” only</span>
+                      )}
+                    </p>
                     <div className="flex items-start gap-2">
                       <Smartphone className="mt-0.5 size-4 shrink-0 text-ink-3" />
                       <div className="space-y-0.5">
@@ -276,6 +287,7 @@ type Form = {
   user: AdUser | Ad["user"];
   placements: string[];
   isActive: boolean;
+  claimUrl: string;
 };
 
 function AdForm({ ad, placements, onSaved }: { ad: Ad | null; placements: AdPlacement[]; onSaved: (ad: Ad) => void }) {
@@ -290,6 +302,7 @@ function AdForm({ ad, placements, onSaved }: { ad: Ad | null; placements: AdPlac
     user: ad?.user ?? null,
     placements: ad?.placements ?? [],
     isActive: ad?.isActive ?? true,
+    claimUrl: ad?.claimUrl ?? "",
   }));
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -333,6 +346,8 @@ function AdForm({ ad, placements, onSaved }: { ad: Ad | null; placements: AdPlac
     const radius = Number(form.radiusMiles);
     if (form.postcode.trim() && !(radius >= 0.5 && radius <= 200)) e.radiusMiles = "Between 0.5 and 200 miles.";
     if (!form.placements.length) e.placements = "Choose at least one screen.";
+    const link = form.claimUrl.trim();
+    if (link && !/^https?:\/\/[^\s/$.?#][^\s]*$/i.test(link)) e.claimUrl = "Enter the full link, starting with https://";
     setErrors(e);
     if (Object.values(e).some(Boolean)) return;
 
@@ -346,6 +361,7 @@ function AdForm({ ad, placements, onSaved }: { ad: Ad | null; placements: AdPlac
       userId: form.user?.id ?? null,
       placements: form.placements,
       isActive: form.isActive,
+      claimUrl: link || null,
     };
     setSaving(true);
     try {
@@ -410,6 +426,20 @@ function AdForm({ ad, placements, onSaved }: { ad: Ad | null; placements: AdPlac
           {errors.media || "Wide images work best (about 3 : 1). Videos play muted and loop."}
         </p>
       </div>
+
+      {/* Claim offer link */}
+      <Field
+        label="Claim offer link (optional)"
+        type="url"
+        inputMode="url"
+        placeholder="https://"
+        value={form.claimUrl}
+        maxLength={2000}
+        onChange={(e) => set("claimUrl", e.target.value)}
+        error={errors.claimUrl}
+        hint="“Claim offer” opens this page in the user’s browser. Empty: the ad shows only “No thanks”."
+        icon={<Link2 className="size-4" />}
+      />
 
       {/* Publication time and timing */}
       <div className="grid gap-4 sm:grid-cols-2">

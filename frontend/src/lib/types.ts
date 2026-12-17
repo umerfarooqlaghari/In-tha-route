@@ -425,6 +425,8 @@ export interface Ad {
   user: { id: string; name: string; email: string; role: string } | null;
   placements: string[];
   isActive: boolean;
+  /** Where the app's "Claim offer" button goes; null shows only "No thanks". */
+  claimUrl: string | null;
   status: "live" | "scheduled" | "ended" | "inactive";
   createdAt: string;
 }

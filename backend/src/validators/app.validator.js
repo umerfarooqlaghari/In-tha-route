@@ -201,6 +201,16 @@ const adFields = {
     .min(1, 'Choose at least one place to show the ad.')
     .transform((list) => [...new Set(list)]),
   isActive: z.boolean(),
+  // Where "Claim offer" takes the user. Empty means no Claim offer button.
+  claimUrl: z
+    .string()
+    .trim()
+    .max(2000)
+    .transform((u) => (u === '' ? null : u))
+    .refine((u) => u === null || /^https?:\/\/[^\s/$.?#][^\s]*$/i.test(u), {
+      message: 'Enter the full link, starting with https://',
+    })
+    .nullable(),
 };
 const adCreateSchema = z
   .object({
@@ -211,6 +221,7 @@ const adCreateSchema = z
     radiusMiles: adFields.radiusMiles.optional(),
     userId: adFields.userId.optional(),
     isActive: z.boolean().optional(),
+    claimUrl: adFields.claimUrl.optional(),
   })
   .refine((a) => !a.endsAt || a.endsAt > (a.startsAt ?? new Date()), {
     message: 'The end time must be after the publication time.',

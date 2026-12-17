@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import React, { useEffect, useState } from 'react';
-import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppState, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Brand } from '@/constants/brand';
 import { API_URL } from '@/constants/api';
@@ -18,6 +18,8 @@ type Ad = {
   /** This role's screens it is placed on, e.g. ['open_pool', 'earnings']. */
   screens: string[];
   endsAt: string | null;
+  /** Where "Claim offer" goes, opened in the browser; null shows only "No thanks". */
+  claimUrl: string | null;
 };
 
 const REFRESH_MS = 5 * 60_000;
@@ -49,7 +51,8 @@ function useAds(enabled: boolean) {
 /**
  * The banner at the top of the screen for the ads placed on it, one at a time.
  * A 15-second countdown runs first; then a Skip button removes the ad and the next one (if any) appears.
- * Skipped ads come back the next time the app starts.
+ * Under the ad, "No thanks" removes it straight away, without waiting for the countdown, and
+ * "Claim offer" opens the advertiser's link in the browser. Removed ads come back the next time the app starts.
  */
 export function AdBanner() {
   const { role, activeScreen } = useInThaRoute();
@@ -82,27 +85,51 @@ function useCountdown(seconds: number) {
 
 function AdCard({ ad, onSkip }: { ad: Ad; onSkip: () => void }) {
   const left = useCountdown(SKIP_AFTER_S);
+  const claim = ad.claimUrl;
   return (
     <View style={styles.wrap}>
-      <View style={styles.card} accessibilityLabel={`Ad: ${ad.title}`}>
-        {ad.mediaType === 'video' ? (
-          <AdVideo uri={`${API_URL}${ad.mediaUrl}`} />
-        ) : (
-          <Image source={{ uri: `${API_URL}${ad.mediaUrl}` }} style={styles.media} contentFit="cover" transition={200} />
-        )}
-        <View style={styles.tag}>
-          <Text style={styles.tagText}>Ad</Text>
-        </View>
-        {left > 0 ? (
-          <View style={styles.timer} accessibilityLabel={`You can skip this ad in ${left} seconds`}>
-            <Text style={styles.timerText}>Skip in {left}s</Text>
+      <View style={styles.card}>
+        <View style={styles.mediaBox} accessibilityLabel={`Ad: ${ad.title}`}>
+          {ad.mediaType === 'video' ? (
+            <AdVideo uri={`${API_URL}${ad.mediaUrl}`} />
+          ) : (
+            <Image source={{ uri: `${API_URL}${ad.mediaUrl}` }} style={styles.media} contentFit="cover" transition={200} />
+          )}
+          <View style={styles.tag}>
+            <Text style={styles.tagText}>Ad</Text>
           </View>
-        ) : (
-          <Pressable style={styles.skip} hitSlop={8} accessibilityRole="button" accessibilityLabel="Skip ad" onPress={onSkip}>
-            <Text style={styles.skipText}>Skip ad</Text>
-            <Ionicons name="play-skip-forward" size={12} color="#fff" />
+          {left > 0 ? (
+            <View style={styles.timer} accessibilityLabel={`You can skip this ad in ${left} seconds`}>
+              <Text style={styles.timerText}>Skip in {left}s</Text>
+            </View>
+          ) : (
+            <Pressable style={styles.skip} hitSlop={8} accessibilityRole="button" accessibilityLabel="Skip ad" onPress={onSkip}>
+              <Text style={styles.skipText}>Skip ad</Text>
+              <Ionicons name="play-skip-forward" size={12} color="#fff" />
+            </Pressable>
+          )}
+        </View>
+        <View style={styles.footer}>
+          <Pressable
+            style={({ pressed }) => [styles.btn, styles.noThanks, pressed && styles.pressed]}
+            accessibilityRole="button"
+            accessibilityLabel="No thanks, close this ad"
+            testID="ad-no-thanks"
+            onPress={onSkip}>
+            <Text style={styles.noThanksText}>No thanks</Text>
           </Pressable>
-        )}
+          {claim ? (
+            <Pressable
+              style={({ pressed }) => [styles.btn, styles.claim, pressed && { backgroundColor: Brand.colors.primaryPressed }]}
+              accessibilityRole="link"
+              accessibilityLabel={`Claim offer: ${ad.title}. Opens in your browser`}
+              testID="ad-claim"
+              onPress={() => Linking.openURL(claim).catch(() => {})}>
+              <Text style={styles.claimText}>Claim offer</Text>
+              <Ionicons name="open-outline" size={14} color="#fff" />
+            </Pressable>
+          ) : null}
+        </View>
       </View>
     </View>
   );
@@ -121,11 +148,28 @@ function AdVideo({ uri }: { uri: string }) {
 const styles = StyleSheet.create({
   wrap: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 2, backgroundColor: Brand.colors.bg },
   card: {
-    aspectRatio: 3,
     borderRadius: 16,
     overflow: 'hidden',
-    backgroundColor: Brand.colors.surfaceAlt,
+    backgroundColor: Brand.colors.surface,
+    borderWidth: 1,
+    borderColor: Brand.colors.line,
   },
+  mediaBox: { aspectRatio: 3, backgroundColor: Brand.colors.surfaceAlt },
+  footer: { flexDirection: 'row', gap: 8, padding: 8 },
+  btn: {
+    flex: 1,
+    height: 36,
+    borderRadius: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  pressed: { opacity: 0.7 },
+  noThanks: { backgroundColor: Brand.colors.surfaceAlt },
+  noThanksText: { color: Brand.colors.ink2, fontSize: 13, fontWeight: '600' },
+  claim: { backgroundColor: Brand.colors.primary },
+  claimText: { color: '#fff', fontSize: 13, fontWeight: '700' },
   media: { width: '100%', height: '100%' },
   tag: {
     position: 'absolute',

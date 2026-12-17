@@ -204,3 +204,32 @@ describe('changing ads', () => {
     assert.equal(res.status, 400);
   });
 });
+
+describe('claim offer link', () => {
+  test('an ad carries its link to the app; without one it has none', async () => {
+    const withLink = await newAd({ title: 'Linked', claimUrl: '  https://shop.example.com/offer?id=7  ' });
+    const plain = await newAd({ title: 'Plain', claimUrl: '' });
+    assert.equal(withLink.claimUrl, 'https://shop.example.com/offer?id=7');
+    assert.equal(plain.claimUrl, null);
+    const shown = await adsFor(driver);
+    assert.equal(shown.find((a) => a.id === withLink.id).claimUrl, 'https://shop.example.com/offer?id=7');
+    assert.equal(shown.find((a) => a.id === plain.id).claimUrl, null);
+  });
+
+  test('the link can be changed or removed, and other edits keep it', async () => {
+    const ad = await newAd({ claimUrl: 'https://one.example.com' });
+    const edit = (body) => request(app).patch(`/api/admin/ads/${ad.id}`).set(bearer(admin)).send(body);
+    assert.equal((await edit({ title: 'Renamed' })).body.ad.claimUrl, 'https://one.example.com');
+    assert.equal((await edit({ claimUrl: 'https://two.example.com/x' })).body.ad.claimUrl, 'https://two.example.com/x');
+    assert.equal((await edit({ claimUrl: null })).body.ad.claimUrl, null);
+  });
+
+  test('anything that is not a web link is refused', async () => {
+    const mediaFileId = (await upload(PNG, 'image/png')).body.mediaFileId;
+    for (const claimUrl of ['shop.example.com', 'javascript:alert(1)', 'ftp://files.example.com', 'https://has space.com']) {
+      const res = await request(app).post('/api/admin/ads').set(bearer(admin))
+        .send({ title: 'Bad link', mediaFileId, placements: ['driver.open_pool'], claimUrl });
+      assert.equal(res.status, 400, claimUrl);
+    }
+  });
+});
