@@ -193,8 +193,18 @@ const adFields = {
   mediaFileId: z.uuid('Upload the ad image or video.'),
   startsAt: adTime,
   endsAt: adTime.nullable(),
-  postcode: postcodeSchema.nullable(),
-  radiusMiles: z.number().min(0.5, 'The radius must be at least 0.5 mi.').max(200).nullable(),
+  // Areas the ad is limited to, each a postcode and a radius. Empty: shown everywhere.
+  areas: z
+    .array(
+      z.object({
+        postcode: postcodeSchema,
+        radiusMiles: z.number().min(0.5, 'The radius must be at least 0.5 mi.').max(200, 'The radius can be at most 200 mi.'),
+      })
+    )
+    .max(50, 'Use at most 50 areas.')
+    .nullable()
+    // One entry per postcode: the last one given wins.
+    .transform((list) => [...new Map((list ?? []).map((a) => [a.postcode, a])).values()]),
   userId: z.uuid('Invalid user.').nullable(),
   placements: z
     .array(z.enum(PLACEMENT_KEYS, { error: 'Unknown screen.' }))
@@ -217,8 +227,7 @@ const adCreateSchema = z
     ...adFields,
     startsAt: adTime.optional(),
     endsAt: adTime.nullable().optional(),
-    postcode: postcodeSchema.nullable().optional(),
-    radiusMiles: adFields.radiusMiles.optional(),
+    areas: adFields.areas.optional(),
     userId: adFields.userId.optional(),
     isActive: z.boolean().optional(),
     claimUrl: adFields.claimUrl.optional(),
@@ -226,8 +235,7 @@ const adCreateSchema = z
   .refine((a) => !a.endsAt || a.endsAt > (a.startsAt ?? new Date()), {
     message: 'The end time must be after the publication time.',
     path: ['endsAt'],
-  })
-  .refine((a) => !a.postcode || a.radiusMiles != null, { message: 'Give the radius in miles for the area.', path: ['radiusMiles'] });
+  });
 const adUpdateSchema = z.object(adFields).partial();
 const adUserSearchSchema = z.object({ q: z.string().trim().max(80).optional().default('') });
 

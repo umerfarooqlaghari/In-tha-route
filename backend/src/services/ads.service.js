@@ -5,7 +5,7 @@ const geo = require('./geo.service');
 
 /**
  * Ads: uploaded by the admin in the web Ads Manager, shown by the apps as a banner on the
- * screens each ad is placed on. An ad can be limited to an area (a postcode and a radius)
+ * screens each ad is placed on. An ad can be limited to areas (each a postcode and a radius)
  * and to one person, and runs from its publication time until its end time (or until it
  * is deactivated, when it has none).
  */
@@ -69,6 +69,22 @@ async function locate(postcode) {
   throw new AppError(503, 'POSTCODE_LOOKUP_UNAVAILABLE', 'The postcode could not be checked just now. Please try again.');
 }
 
+/**
+ * The areas with their coordinates, looked up once per postcode. Areas already stored for
+ * the ad keep their coordinates, so an edit only looks up postcodes that are new.
+ */
+async function placeAreas(areas, known = []) {
+  const byPostcode = new Map(known.map((a) => [a.postcode, a]));
+  return Promise.all(
+    areas.map(async ({ postcode, radiusMiles }) => {
+      const hit = byPostcode.get(postcode) ?? (await locate(postcode));
+      return { postcode, latitude: hit.latitude, longitude: hit.longitude, radiusMiles };
+    })
+  );
+}
+
+const areasOut = (row) => row.areas.map(({ postcode, radiusMiles }) => ({ postcode, radiusMiles: Number(radiusMiles) }));
+
 async function checkMedia(mediaFileId) {
   const { rows } = await db.query(`SELECT mime_type FROM files WHERE id = $1 AND folder = 'ads'`, [mediaFileId]);
   if (!rows[0]) throw new AppError(400, 'MEDIA_NOT_FOUND', 'Upload the ad image or video first.');
@@ -99,8 +115,7 @@ const toAdminAd = (row) => ({
   mediaUrl: mediaUrl(row),
   startsAt: row.starts_at,
   endsAt: row.ends_at,
-  postcode: row.postcode,
-  radiusMiles: row.radius_miles == null ? null : Number(row.radius_miles),
+  areas: areasOut(row),
   user: row.target_user_id
     ? { id: row.target_user_id, name: row.target_name, email: row.target_email, role: row.target_role }
     : null,
@@ -130,21 +145,18 @@ async function listForAdmin() {
 async function create(input, adminUserId) {
   const mediaType = await checkMedia(input.mediaFileId);
   await checkUser(input.userId);
-  const where = input.postcode ? await locate(input.postcode) : null;
+  const areas = await placeAreas(input.areas ?? []);
   const { rows } = await db.query(
-    `INSERT INTO ads (title, media_file_id, media_type, starts_at, ends_at, postcode, latitude, longitude,
-                      radius_miles, target_user_id, placements, is_active, created_by, claim_url)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING id`,
+    `INSERT INTO ads (title, media_file_id, media_type, starts_at, ends_at, areas,
+                      target_user_id, placements, is_active, created_by, claim_url)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
     [
       input.title,
       input.mediaFileId,
       mediaType,
       input.startsAt ?? new Date(),
       input.endsAt ?? null,
-      input.postcode || null,
-      where?.latitude ?? null,
-      where?.longitude ?? null,
-      input.postcode ? input.radiusMiles : null,
+      JSON.stringify(areas),
       input.userId || null,
       input.placements,
       input.isActive ?? true,
@@ -167,10 +179,7 @@ async function update(id, input) {
     media_type: ad.media_type,
     starts_at: input.startsAt ?? ad.starts_at,
     ends_at: input.endsAt !== undefined ? input.endsAt : ad.ends_at,
-    postcode: input.postcode !== undefined ? input.postcode || null : ad.postcode,
-    latitude: ad.latitude,
-    longitude: ad.longitude,
-    radius_miles: input.radiusMiles !== undefined ? input.radiusMiles : ad.radius_miles,
+    areas: input.areas !== undefined ? await placeAreas(input.areas, ad.areas) : ad.areas,
     target_user_id: input.userId !== undefined ? input.userId || null : ad.target_user_id,
     placements: input.placements ?? ad.placements,
     is_active: input.isActive ?? ad.is_active,
@@ -181,22 +190,14 @@ async function update(id, input) {
   }
   if (input.mediaFileId && input.mediaFileId !== ad.media_file_id) next.media_type = await checkMedia(input.mediaFileId);
   if (input.userId) await checkUser(input.userId);
-  if (!next.postcode) {
-    Object.assign(next, { latitude: null, longitude: null, radius_miles: null });
-  } else {
-    if (next.radius_miles == null) throw new AppError(400, 'VALIDATION_ERROR', 'Give the radius in miles for the area.');
-    if (next.postcode !== ad.postcode) Object.assign(next, await locate(next.postcode));
-  }
 
   await db.query(
-    `UPDATE ads SET title = $2, media_file_id = $3, media_type = $4, starts_at = $5, ends_at = $6, postcode = $7,
-            latitude = $8, longitude = $9, radius_miles = $10, target_user_id = $11, placements = $12,
-            is_active = $13, claim_url = $14, updated_at = now()
+    `UPDATE ads SET title = $2, media_file_id = $3, media_type = $4, starts_at = $5, ends_at = $6, areas = $7,
+            target_user_id = $8, placements = $9, is_active = $10, claim_url = $11, updated_at = now()
       WHERE id = $1`,
     [
-      id, next.title, next.media_file_id, next.media_type, next.starts_at, next.ends_at, next.postcode,
-      next.latitude, next.longitude, next.radius_miles, next.target_user_id, next.placements, next.is_active,
-      next.claim_url,
+      id, next.title, next.media_file_id, next.media_type, next.starts_at, next.ends_at, JSON.stringify(next.areas),
+      next.target_user_id, next.placements, next.is_active, next.claim_url,
     ]
   );
   if (next.media_file_id !== ad.media_file_id) await files.deleteFile(ad.media_file_id);
@@ -241,7 +242,8 @@ async function whereIs(user) {
 
 /**
  * The ads this merchant or driver should see now, each with the screens of their role it is
- * placed on. Ads limited to an area are left out when we don't know where the person is.
+ * placed on. An ad limited to areas shows when the person is inside any of them, and is left
+ * out when we don't know where the person is.
  */
 async function forUser(user) {
   const mine = PLACEMENTS.filter((p) => p.role === user.role).map((p) => p.key);
@@ -254,14 +256,11 @@ async function forUser(user) {
       ORDER BY starts_at DESC`,
     [user.id, mine]
   );
-  const needsPlace = rows.some((r) => r.postcode);
+  const needsPlace = rows.some((r) => r.areas.length);
   const here = needsPlace ? await whereIs(user) : null;
+  const inside = (area) => geo.straightLineMiles(here, area) <= Number(area.radiusMiles);
   return rows
-    .filter(
-      (r) =>
-        !r.postcode ||
-        (here && geo.straightLineMiles(here, { latitude: r.latitude, longitude: r.longitude }) <= Number(r.radius_miles))
-    )
+    .filter((r) => !r.areas.length || (here && r.areas.some(inside)))
     .map((r) => ({
       id: r.id,
       title: r.title,

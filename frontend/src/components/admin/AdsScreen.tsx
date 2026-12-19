@@ -187,7 +187,7 @@ export function AdsScreen() {
                     </p>
                     <p className="flex items-start gap-2">
                       <MapPin className="mt-0.5 size-4 shrink-0 text-ink-3" />
-                      <span>{ad.postcode ? `Within ${ad.radiusMiles} mi of ${ad.postcode}` : "Everywhere"}</span>
+                      <span>{areasText(ad.areas)}</span>
                     </p>
                     <p className="flex items-start gap-2">
                       <UserRound className="mt-0.5 size-4 shrink-0 text-ink-3" />
@@ -277,13 +277,24 @@ function AdMedia({ ad, src }: { ad: Pick<Ad, "mediaType" | "mediaUrl">; src?: st
   );
 }
 
+/** "Everywhere", or the areas: "Within 5 mi of TW10 6QN, 3 mi of TW9 1DT" and "+2 more" past three. */
+function areasText(areas: Ad["areas"]) {
+  if (!areas.length) return "Everywhere";
+  const shown = areas.slice(0, 3).map((a) => `${a.radiusMiles} mi of ${a.postcode}`);
+  const more = areas.length > 3 ? ` +${areas.length - 3} more` : "";
+  return `Within ${shown.join(", ")}${more}`;
+}
+
+type AreaRow = { key: number; postcode: string; radiusMiles: string };
+let areaKey = 0;
+const areaRow = (postcode = "", radiusMiles = "5"): AreaRow => ({ key: ++areaKey, postcode, radiusMiles });
+
 type Form = {
   title: string;
   media: { mediaFileId: string | null; mediaType: Ad["mediaType"]; preview: string } | null;
   startsAt: string;
   endsAt: string;
-  postcode: string;
-  radiusMiles: string;
+  areas: AreaRow[];
   user: AdUser | Ad["user"];
   placements: string[];
   isActive: boolean;
@@ -297,8 +308,7 @@ function AdForm({ ad, placements, onSaved }: { ad: Ad | null; placements: AdPlac
     media: ad ? { mediaFileId: null, mediaType: ad.mediaType, preview: `${API_URL}${ad.mediaUrl}` } : null,
     startsAt: toLocalInput(ad?.startsAt ?? new Date()),
     endsAt: ad?.endsAt ? toLocalInput(ad.endsAt) : "",
-    postcode: ad?.postcode ?? "",
-    radiusMiles: ad?.radiusMiles != null ? String(ad.radiusMiles) : "5",
+    areas: (ad?.areas ?? []).map((a) => areaRow(a.postcode, String(a.radiusMiles))),
     user: ad?.user ?? null,
     placements: ad?.placements ?? [],
     isActive: ad?.isActive ?? true,
@@ -343,8 +353,12 @@ function AdForm({ ad, placements, onSaved }: { ad: Ad | null; placements: AdPlac
     if (!form.media) e.media = "Upload an image or a video.";
     if (!form.startsAt) e.startsAt = "Choose when the ad starts.";
     if (form.endsAt && form.startsAt && new Date(form.endsAt) <= new Date(form.startsAt)) e.endsAt = "The end must be after the publication time.";
-    const radius = Number(form.radiusMiles);
-    if (form.postcode.trim() && !(radius >= 0.5 && radius <= 200)) e.radiusMiles = "Between 0.5 and 200 miles.";
+    // Rows left without a postcode are ignored; no areas means everywhere.
+    const areas = form.areas.filter((a) => a.postcode.trim());
+    for (const a of areas) {
+      const radius = Number(a.radiusMiles);
+      if (!a.radiusMiles || !(radius >= 0.5 && radius <= 200)) e[`area-${a.key}`] = "Between 0.5 and 200 miles.";
+    }
     if (!form.placements.length) e.placements = "Choose at least one screen.";
     const link = form.claimUrl.trim();
     if (link && !/^https?:\/\/[^\s/$.?#][^\s]*$/i.test(link)) e.claimUrl = "Enter the full link, starting with https://";
@@ -356,8 +370,7 @@ function AdForm({ ad, placements, onSaved }: { ad: Ad | null; placements: AdPlac
       ...(form.media?.mediaFileId && { mediaFileId: form.media.mediaFileId }),
       startsAt: new Date(form.startsAt).toISOString(),
       endsAt: form.endsAt ? new Date(form.endsAt).toISOString() : null,
-      postcode: form.postcode.trim() || null,
-      radiusMiles: form.postcode.trim() ? radius : null,
+      areas: areas.map((a) => ({ postcode: a.postcode.trim(), radiusMiles: Number(a.radiusMiles) })),
       userId: form.user?.id ?? null,
       placements: form.placements,
       isActive: form.isActive,
@@ -447,11 +460,8 @@ function AdForm({ ad, placements, onSaved }: { ad: Ad | null; placements: AdPlac
         <Field label="End time (optional)" type="datetime-local" value={form.endsAt} onChange={(e) => set("endsAt", e.target.value)} error={errors.endsAt} hint="Leave empty to run until you deactivate it." />
       </div>
 
-      {/* Location */}
-      <div className="grid gap-4 sm:grid-cols-[1fr_10rem]">
-        <Field label="Location postcode (optional)" placeholder="e.g. TW10 6QN" value={form.postcode} onChange={(e) => set("postcode", e.target.value.toUpperCase())} hint="Empty: shown everywhere." icon={<MapPin className="size-4" />} />
-        <Field label="Radius (miles)" inputMode="decimal" value={form.radiusMiles} disabled={!form.postcode.trim()} onChange={(e) => set("radiusMiles", e.target.value.replace(/[^0-9.]/g, ""))} error={errors.radiusMiles} />
-      </div>
+      {/* Location: any number of areas, or none for everywhere */}
+      <AreasEditor areas={form.areas} errors={errors} onChange={(areas) => set("areas", areas)} />
 
       <UserPicker value={form.user} onChange={(u) => set("user", u)} />
 
@@ -503,6 +513,51 @@ function AdForm({ ad, placements, onSaved }: { ad: Ad | null; placements: AdPlac
 
       <Button variant="dark" className="w-full" loading={saving} disabled={uploading} onClick={save}>
         {ad ? "Save changes" : "Create ad"}
+      </Button>
+    </div>
+  );
+}
+
+/** The areas an ad is limited to, each a postcode and a radius in miles. None: shown everywhere, to everyone. */
+function AreasEditor({ areas, errors, onChange }: { areas: AreaRow[]; errors: Record<string, string>; onChange: (areas: AreaRow[]) => void }) {
+  const update = (key: number, patch: Partial<AreaRow>) => onChange(areas.map((a) => (a.key === key ? { ...a, ...patch } : a)));
+  return (
+    <div className="space-y-3">
+      <div>
+        <p className="text-[13px] font-semibold text-ink-2">Locations (optional)</p>
+        <p className="text-xs text-ink-3">
+          {areas.length
+            ? "People within the radius of any of these postcodes see the ad."
+            : "No locations: the ad is shown everywhere, to everyone. Add postcodes to limit it to those areas."}
+        </p>
+      </div>
+      {areas.map((a, i) => (
+        <div key={a.key} className="grid grid-cols-[1fr_8rem_auto] items-start gap-3">
+          <Field
+            label={`Postcode ${i + 1}`}
+            placeholder="e.g. TW10 6QN"
+            value={a.postcode}
+            onChange={(e) => update(a.key, { postcode: e.target.value.toUpperCase() })}
+            icon={<MapPin className="size-4" />}
+          />
+          <Field
+            label="Radius (miles)"
+            inputMode="decimal"
+            value={a.radiusMiles}
+            onChange={(e) => update(a.key, { radiusMiles: e.target.value.replace(/[^0-9.]/g, "") })}
+            error={errors[`area-${a.key}`]}
+          />
+          <button
+            type="button"
+            className="mt-[30px] rounded-lg p-2.5 text-ink-3 hover:bg-surface-alt hover:text-ink"
+            aria-label={`Remove postcode ${i + 1}`}
+            onClick={() => onChange(areas.filter((x) => x.key !== a.key))}>
+            <X className="size-4" />
+          </button>
+        </div>
+      ))}
+      <Button size="sm" variant="secondary" icon={<Plus className="size-4" />} onClick={() => onChange([...areas, areaRow()])}>
+        {areas.length ? "Add another postcode" : "Add a postcode"}
       </Button>
     </div>
   );

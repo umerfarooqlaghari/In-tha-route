@@ -412,6 +412,11 @@ export interface AdPlacement {
   label: string;
 }
 
+export interface AdArea {
+  postcode: string;
+  radiusMiles: number;
+}
+
 export interface Ad {
   id: string;
   title: string;
@@ -420,8 +425,8 @@ export interface Ad {
   mediaUrl: string;
   startsAt: string;
   endsAt: string | null;
-  postcode: string | null;
-  radiusMiles: number | null;
+  /** Areas the ad is limited to; empty means everywhere. */
+  areas: AdArea[];
   user: { id: string; name: string; email: string; role: string } | null;
   placements: string[];
   isActive: boolean;

@@ -143,17 +143,56 @@ describe('creating and showing ads', () => {
   });
 
   test('an area ad shows only to people within the radius of its postcode', async () => {
-    const local = await newAd({ title: 'Richmond only', postcode: 'TW10 6QN', radiusMiles: 5 });
-    assert.equal(local.postcode, 'TW10 6QN');
+    const local = await newAd({ title: 'Richmond only', areas: [{ postcode: 'tw106qn', radiusMiles: 5 }] });
+    assert.deepEqual(local.areas, [{ postcode: 'TW10 6QN', radiusMiles: 5 }]);
     assert.ok((await adsFor(driver)).some((a) => a.id === local.id));
     assert.ok(!(await adsFor(otherDriver)).some((a) => a.id === local.id), 'the Manchester driver is too far');
 
     const unknown = await request(app).post('/api/admin/ads').set(bearer(admin)).send({
       title: 'Nowhere', mediaFileId: (await upload(PNG, 'image/png')).body.mediaFileId, placements: ['driver.open_pool'],
-      postcode: 'ZZ1 1ZZ', radiusMiles: 5,
+      areas: [{ postcode: 'TW10 6QN', radiusMiles: 5 }, { postcode: 'ZZ1 1ZZ', radiusMiles: 5 }],
     });
     assert.equal(unknown.status, 400);
     assert.equal(unknown.body.error.code, 'POSTCODE_NOT_FOUND');
+    assert.match(unknown.body.error.message, /ZZ1 1ZZ/);
+  });
+
+  test('an ad with several areas shows to people in any of them', async () => {
+    const both = await newAd({
+      title: 'Richmond and Manchester',
+      areas: [{ postcode: 'TW10 6QN', radiusMiles: 3 }, { postcode: 'M1 1AE', radiusMiles: 2 }],
+    });
+    assert.deepEqual(both.areas.map((a) => a.postcode), ['TW10 6QN', 'M1 1AE']);
+    assert.ok((await adsFor(driver)).some((a) => a.id === both.id), 'Richmond driver');
+    assert.ok((await adsFor(otherDriver)).some((a) => a.id === both.id), 'Manchester driver');
+  });
+
+  test('no areas, or an empty list, means everywhere and everyone', async () => {
+    const none = await newAd({ title: 'No areas given' });
+    const empty = await newAd({ title: 'Empty areas', areas: [] });
+    for (const ad of [none, empty]) {
+      assert.deepEqual(ad.areas, []);
+      assert.ok((await adsFor(driver)).some((a) => a.id === ad.id));
+      assert.ok((await adsFor(otherDriver)).some((a) => a.id === ad.id));
+    }
+  });
+
+  test('areas can be added, changed and cleared; the same postcode twice is kept once', async () => {
+    const ad = await newAd({ title: 'Moving ad', areas: [{ postcode: 'M1 1AE', radiusMiles: 2 }] });
+    const edit = (body) => request(app).patch(`/api/admin/ads/${ad.id}`).set(bearer(admin)).send(body);
+    assert.ok(!(await adsFor(driver)).some((a) => a.id === ad.id));
+
+    const added = await edit({ areas: [{ postcode: 'M1 1AE', radiusMiles: 2 }, { postcode: 'TW10 6QN', radiusMiles: 5 }, { postcode: 'tw10 6qn', radiusMiles: 8 }] });
+    assert.equal(added.status, 200);
+    assert.deepEqual(added.body.ad.areas, [{ postcode: 'M1 1AE', radiusMiles: 2 }, { postcode: 'TW10 6QN', radiusMiles: 8 }]);
+    assert.ok((await adsFor(driver)).some((a) => a.id === ad.id));
+
+    assert.deepEqual((await edit({ title: 'Renamed' })).body.ad.areas.length, 2, 'other edits keep the areas');
+    assert.deepEqual((await edit({ areas: null })).body.ad.areas, []);
+    assert.ok((await adsFor(otherDriver)).some((a) => a.id === ad.id), 'cleared: shown everywhere');
+
+    assert.equal((await edit({ areas: [{ postcode: 'TW10 6QN', radiusMiles: 0 }] })).status, 400, 'radius too small');
+    assert.equal((await edit({ areas: [{ postcode: 'NOT A PC', radiusMiles: 5 }] })).status, 400, 'bad postcode');
   });
 
   test('an ad for one user is shown to that user only', async () => {
