@@ -609,7 +609,7 @@ function ScanStep({
             </Button>
             {/* No receipt: the order came in on the phone. */}
             <Button size="lg" variant="secondary" className="sm:col-span-2" icon={<Phone className="size-5" />} disabled={scanning} onClick={onManual}>
-              Type in a phone order
+              Manually request
             </Button>
           </div>
           <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { onFile(e.target.files?.[0]); e.target.value = ""; }} />

@@ -422,7 +422,7 @@ function NewOrderScreen() {
           />
           {/* No receipt: the order came in on the phone. */}
           <Button
-            label="Type in a phone order"
+            label="Manually request"
             icon="call-outline"
             variant="secondary"
             disabled={scanning}
