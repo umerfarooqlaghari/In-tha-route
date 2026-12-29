@@ -434,7 +434,7 @@ const DEFAULT_ALGORITHM: AlgorithmConfig = {
   maxDropoffRadiusMiles: 1.5,
   offerRadiusMiles: 3,
   noDistanceLimit: false,
-  poolWindowSeconds: 120,
+  poolWindowSeconds: 1800,
 };
 
 const POLL_MS = 12_000;

@@ -213,8 +213,8 @@ describe('pool time set by the admin and the merchant', () => {
     id = o.body.order?.id ?? o.body.dashboard.orders.find((x) => x.externalOrderId === '#POOLTIME').id;
   });
 
-  test('a new order gets the standard 2 minutes', async () => {
-    near(await secondsLeft(), 120);
+  test('a new order gets the standard 30 minutes', async () => {
+    near(await secondsLeft(), 1800);
   });
 
   test('the admin changes the standard time: orders in the pool follow it at once', async () => {

@@ -53,6 +53,8 @@ before(async () => {
   app = require('../src/app');
   ({ pool } = require('../src/config/db'));
   await require('../src/db/migrate').runMigrations(pool, () => {});
+  // These tests use a 2-minute standard window (the standard is 30 minutes since migration 029).
+  await pool.query('UPDATE pricing_config SET pool_window_seconds = 120');
   const mk = async (name, email, postcode) =>
     (await request(app).post('/api/auth/signup').send({
       role: 'restaurant', email, password: 'Passw0rd123', fullName: `${name} Staff`,
