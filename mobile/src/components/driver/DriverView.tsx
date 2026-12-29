@@ -363,16 +363,28 @@ function DriveScreen() {
               </Text>
             </View>
 
-            <View style={styles.gap2}>
-              <Text style={styles.sheetTitle} numberOfLines={1}>
-                {current.type === 'pickup' ? current.order.restaurantName : current.order.customerName}
-              </Text>
-              <Text style={styles.muted} numberOfLines={1}>
-                {current.type === 'pickup'
-                  ? current.order.restaurantAddress
-                  : `${current.order.deliveryAddress}, ${current.order.postcode}`}
-              </Text>
-            </View>
+            {current.type === 'pickup' ? (
+              <View style={styles.gap2}>
+                <Text style={styles.sheetTitle} numberOfLines={1}>
+                  {current.order.restaurantName}
+                </Text>
+                <Text style={styles.muted} numberOfLines={1}>
+                  {current.order.restaurantAddress}
+                </Text>
+              </View>
+            ) : (
+              // At the drop-off the address matters most: shown in full, above a smaller name.
+              <View style={styles.gap2}>
+                <Text style={styles.dropoffAddress} numberOfLines={3} testID="driver-dropoff-address">
+                  {current.order.deliveryAddress}, {current.order.postcode}
+                </Text>
+                {current.order.customerName ? (
+                  <Text style={styles.dropoffName} numberOfLines={1}>
+                    {current.order.customerName}
+                  </Text>
+                ) : null}
+              </View>
+            )}
 
             {current.type === 'pickup' ? (
               <View style={styles.infoRow}>
@@ -1398,6 +1410,8 @@ const styles = StyleSheet.create({
     backgroundColor: C.primarySoft,
   },
   poolNudgeText: { ...Brand.type.captionStrong, color: C.ink, flexShrink: 1 },
+  dropoffAddress: { fontSize: 18, lineHeight: 24, fontWeight: '700', color: C.ink },
+  dropoffName: { fontSize: 15, fontWeight: '500', color: C.ink2 },
   orderNumber: { fontSize: 20, fontWeight: '700', color: C.ink, flexShrink: 1, fontVariant: ['tabular-nums'] },
   cancelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 6 },
   cancelText: { ...Brand.type.captionStrong, color: C.ink2, fontVariant: ['tabular-nums'] },
