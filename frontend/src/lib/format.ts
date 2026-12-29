@@ -64,6 +64,19 @@ export function formatPoolTime(seconds: number) {
   if (!m) return `${s} s`;
   return s ? `${m} min ${s} s` : `${m} min`;
 }
+/**
+ * One tap on the pool-time stepper: 30 s steps up to 5 min, 1 min steps up to 10 min, then
+ * 5 min steps, from 30 s to 30 min. `direction`: 1 for +, -1 for −.
+ */
+export function stepPoolTime(seconds: number, direction: 1 | -1) {
+  const step = (s: number) => (s < 300 ? 30 : s < 600 ? 60 : 300);
+  const next =
+    direction > 0
+      ? Math.floor(seconds / step(seconds)) * step(seconds) + step(seconds)
+      : Math.ceil(seconds / step(seconds - 1)) * step(seconds - 1) - step(seconds - 1);
+  return Math.max(30, Math.min(1800, next));
+}
+
 
 /** A merchant's delivery charge in words: "£5.00 for the first 2 mi, then £0.19 per 0.1 mi". */
 export const feeRule = (c: { feePerDeliveryGbp: number; includedMiles?: number; extraPerTenthMileGbp?: number }) =>

@@ -73,7 +73,7 @@ after(async () => {
 describe('migrations', () => {
   test('apply cleanly on an empty database', async () => {
     const ran = await runMigrations(pool, () => {});
-    assert.deepEqual(ran, ['001_auth.sql', '002_operations.sql', '003_driver_location.sql', '004_chat.sql', '005_file_storage.sql', '006_push_tokens.sql', '007_order_safety.sql', '008_open_pool.sql', '009_order_receipts.sql', '010_right_to_work.sql', '011_hybrid_pool.sql', '012_pool_window.sql', '013_pool_expiry_alert.sql', '014_merchant_credits.sql', '015_document_expiry.sql', '016_lowercase_emails.sql', '017_account_settings.sql', '018_no_distance_limit.sql', '019_pool_time_setting.sql', '020_group_dropoff_radius.sql', '021_percent_driver_pay.sql', '022_pool_reject_stays_visible.sql', '023_week_sign_in.sql', '024_ads.sql', '025_left_at_door.sql', '026_ad_claim_link.sql', '027_ad_areas.sql']);
+    assert.deepEqual(ran, ['001_auth.sql', '002_operations.sql', '003_driver_location.sql', '004_chat.sql', '005_file_storage.sql', '006_push_tokens.sql', '007_order_safety.sql', '008_open_pool.sql', '009_order_receipts.sql', '010_right_to_work.sql', '011_hybrid_pool.sql', '012_pool_window.sql', '013_pool_expiry_alert.sql', '014_merchant_credits.sql', '015_document_expiry.sql', '016_lowercase_emails.sql', '017_account_settings.sql', '018_no_distance_limit.sql', '019_pool_time_setting.sql', '020_group_dropoff_radius.sql', '021_percent_driver_pay.sql', '022_pool_reject_stays_visible.sql', '023_week_sign_in.sql', '024_ads.sql', '025_left_at_door.sql', '026_ad_claim_link.sql', '027_ad_areas.sql', '028_driver_cancel_and_token_rotation.sql']);
     const { rows } = await pool.query(
       `SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY 1`
     );
@@ -520,11 +520,26 @@ describe('refresh tokens and logout', () => {
     await pool.query('DELETE FROM refresh_tokens WHERE id = $1', [old.rows[0].id]);
   });
 
-  test('a refresh token works only once, and reuse revokes the whole session family', async () => {
-    const replay = await request(app).post('/api/auth/refresh').send({ refreshToken: first.refreshToken });
+  test('a lost reply does not sign the user out: the old token works until its replacement is used', async () => {
+    // The app sent `second` but never got the reply, so it still holds `second`.
+    const lost = await request(app).post('/api/auth/refresh').send({ refreshToken: second.refreshToken });
+    assert.equal(lost.status, 200);
+    const retry = await request(app).post('/api/auth/refresh').send({ refreshToken: second.refreshToken });
+    assert.equal(retry.status, 200, 'the same token is accepted again');
+    // The unused replacement from the lost reply no longer works.
+    const unused = await request(app).post('/api/auth/refresh').send({ refreshToken: lost.body.tokens.refreshToken });
+    assert.equal(unused.status, 401);
+    second = retry.body.tokens;
+  });
+
+  test('a refresh token whose replacement was used cannot be used again, and reuse revokes the whole session family', async () => {
+    const third = (await request(app).post('/api/auth/refresh').send({ refreshToken: second.refreshToken })).body.tokens;
+    const fourth = (await request(app).post('/api/auth/refresh').send({ refreshToken: third.refreshToken })).body.tokens;
+    assert.ok(fourth.refreshToken, 'the replacement was used');
+    const replay = await request(app).post('/api/auth/refresh').send({ refreshToken: second.refreshToken });
     assert.equal(replay.status, 401);
     assert.equal(replay.body.error.code, 'INVALID_REFRESH_TOKEN');
-    const afterReplay = await request(app).post('/api/auth/refresh').send({ refreshToken: second.refreshToken });
+    const afterReplay = await request(app).post('/api/auth/refresh').send({ refreshToken: fourth.refreshToken });
     assert.equal(afterReplay.status, 401);
   });
 

@@ -22,6 +22,8 @@ const { freshLocation } = require('./driver.service');
  *   offered  -> accepted / declined          (older offers made before the open pool)
  */
 const REOFFER_AFTER_MINUTES = 10; // an order taken off a driver is not shown back to them this soon
+// A driver may cancel an order they accepted for this long, if they have not collected it.
+const DRIVER_CANCEL_SECONDS = 120;
 // An old-style offer nobody answers is withdrawn after this long.
 const OFFER_TIMEOUT_SECONDS =
   Number(process.env.OFFER_TIMEOUT_SECONDS) > 0 ? Number(process.env.OFFER_TIMEOUT_SECONDS) : 120;
@@ -279,7 +281,7 @@ async function accept(driverId) {
       [batch.id]
     );
     const { rows } = await client.query(
-      `UPDATE orders SET status = 'driver_assigned' WHERE batch_id = $1 RETURNING id`,
+      `UPDATE orders SET status = 'driver_assigned', driver_accepted_at = now() WHERE batch_id = $1 RETURNING id`,
       [batch.id]
     );
     return rows.map((r) => r.id);
@@ -308,7 +310,7 @@ async function decline(driverId, { remember = true } = {}) {
       await client.query(
         `UPDATE orders SET batch_id = NULL, batch_position = 1, assigned_driver_id = NULL,
                 status = ${BACK_TO_POOL_STATUS}, restaurant_fee_gbp = $1, driver_payout_gbp = $2,
-                pool_expires_at = now() + make_interval(secs => $4)
+                pool_expires_at = now() + make_interval(secs => $4), driver_accepted_at = NULL
           WHERE id = $3`,
         [fin.restaurantFeeGbp, fin.driverPayoutGbp, o.id, await pricing.poolWindowFor(client, o.restaurant_id)]
       );
@@ -552,7 +554,7 @@ async function takeFromPool(client, driver, config, orderId) {
   const fin = pricing.calculateOrderFinancials(config, Number(order.distance_miles), position, dispatchType, customFee);
   await client.query(
     `UPDATE orders SET batch_id = $1, batch_position = $2, assigned_driver_id = $3, status = $4,
-            restaurant_fee_gbp = $5, driver_payout_gbp = $6, dispatch_type = $8
+            restaurant_fee_gbp = $5, driver_payout_gbp = $6, dispatch_type = $8, driver_accepted_at = now()
       WHERE id = $7`,
     [
       batch.id,
@@ -721,6 +723,23 @@ async function cancelOrder(orderId, { userId, restaurantId, reason = '', allowCo
   });
 }
 
+/** Puts a detached order back in the open pool, priced as a single order, with a new window. */
+async function backToPool(client, order) {
+  const config = await pricing.getConfig(client);
+  const customFee = await pricing.customFeeOf(client, order.restaurant_id);
+  const fin = pricing.calculateOrderFinancials(config, Number(order.distance_miles), 1, 'open_platform', customFee);
+  await client.query(
+    `UPDATE orders SET batch_id = NULL, batch_position = 1, assigned_driver_id = NULL,
+            dispatch_type = 'open_platform', status = ${BACK_TO_POOL_STATUS},
+            restaurant_fee_gbp = $2, driver_payout_gbp = $3, no_driver_alert_at = NULL,
+            pool_expires_at = now() + make_interval(secs => $4), driver_accepted_at = NULL
+      WHERE id = $1`,
+    [order.id, fin.restaurantFeeGbp, fin.driverPayoutGbp, await pricing.poolWindowFor(client, order.restaurant_id)]
+  );
+  // Not shown back to the same driver for a while, so they cannot take it straight back.
+  if (order.assigned_driver_id) await rememberDecline(client, order.assigned_driver_id, order.id);
+}
+
 /**
  * Admin: takes an order (not yet collected) away from its driver and puts it back in the
  * open pool for the next driver. An in-house order becomes an open-platform order.
@@ -731,19 +750,51 @@ async function releaseToPool(orderId) {
     if (!order.batch_id && order.dispatch_type === 'open_platform') {
       throw new AppError(409, 'ORDER_UNASSIGNED', 'This order is already waiting for a driver.');
     }
-    const config = await pricing.getConfig(client);
-    const customFee = await pricing.customFeeOf(client, order.restaurant_id);
-    const fin = pricing.calculateOrderFinancials(config, Number(order.distance_miles), 1, 'open_platform', customFee);
-    await client.query(
-      `UPDATE orders SET batch_id = NULL, batch_position = 1, assigned_driver_id = NULL,
-              dispatch_type = 'open_platform', status = ${BACK_TO_POOL_STATUS},
-              restaurant_fee_gbp = $2, driver_payout_gbp = $3, no_driver_alert_at = NULL,
-              pool_expires_at = now() + make_interval(secs => $4)
-        WHERE id = $1`,
-      [orderId, fin.restaurantFeeGbp, fin.driverPayoutGbp, await pricing.poolWindowFor(client, order.restaurant_id)]
-    );
-    if (order.assigned_driver_id) await rememberDecline(client, order.assigned_driver_id, orderId);
+    await backToPool(client, order);
     return { order, driverUserId };
+  });
+}
+
+/**
+ * Seconds the driver has left to hand back an order they accepted (0: too late). Only for
+ * orders they accepted themselves and have not collected yet.
+ */
+function driverCancelSecondsLeft(order, now = new Date()) {
+  if (order.status !== 'driver_assigned' || !order.driver_accepted_at) return 0;
+  const left = DRIVER_CANCEL_SECONDS - (now - new Date(order.driver_accepted_at)) / 1000;
+  return Math.max(0, Math.ceil(left));
+}
+
+/**
+ * The driver cancels an order they accepted, within DRIVER_CANCEL_SECONDS of accepting it and
+ * before collecting it. It goes back to the pool for other drivers and is kept away from this
+ * driver for REOFFER_AFTER_MINUTES, so they cannot keep taking and dropping it. After that they
+ * must contact the merchant or In Tha Route.
+ */
+async function cancelByDriver(driverId, orderId) {
+  return db.withTransaction(async (client) => {
+    const { rows } = await client.query(
+      'SELECT * FROM orders WHERE id = $1 AND assigned_driver_id = $2',
+      [orderId, driverId]
+    );
+    const found = rows[0];
+    if (!found || !found.batch_id) throw new AppError(404, 'ORDER_NOT_FOUND', 'This order is not in your run.');
+    // A few seconds' grace for a slow connection.
+    if (driverCancelSecondsLeft(found, new Date(Date.now() - 10_000)) === 0) {
+      throw new AppError(
+        409,
+        'CANCEL_WINDOW_OVER',
+        found.status === 'picked_up'
+          ? 'You have already collected this order. Contact the merchant or In Tha Route support.'
+          : 'You can only cancel within 2 minutes of accepting. Contact the merchant or In Tha Route support.'
+      );
+    }
+    const { order } = await detachFromBatch(client, orderId);
+    if (order.assigned_driver_id !== driverId || order.status === 'picked_up') {
+      throw new AppError(409, 'CANCEL_WINDOW_OVER', 'This order can no longer be cancelled here. Contact In Tha Route support.');
+    }
+    await backToPool(client, order);
+    return order;
   });
 }
 
@@ -827,6 +878,9 @@ module.exports = {
   releaseOffer,
   cancelOrder,
   releaseToPool,
+  cancelByDriver,
+  driverCancelSecondsLeft,
+  DRIVER_CANCEL_SECONDS,
   ACTIVE_STATUSES,
   REOFFER_AFTER_MINUTES,
   currentBatch,

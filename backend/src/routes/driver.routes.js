@@ -29,6 +29,7 @@ router.post('/pool/:id/add', approved, h(c.addPoolOrder)); // add a pool order t
 router.post('/pool-group/add', approved, h(c.addPoolGroup)); // take a double or triple delivery in one go
 router.post('/pool-group/reject', approved, h(c.rejectPoolGroup)); // remove a double or triple from my pool only
 router.post('/pool/:id/reject', approved, h(c.rejectPoolOrder)); // remove a pool order from my pool only
+router.post('/orders/:id/cancel', approved, h(c.cancelOrder)); // hand back an order within 2 min of accepting
 router.get('/orders/:id/receipt', approved, h(c.orderReceipt)); // receipt photo of an order in my run
 
 module.exports = router;

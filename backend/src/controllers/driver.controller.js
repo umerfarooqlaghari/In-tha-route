@@ -234,6 +234,12 @@ async function rejectPoolOrder(req, res) {
   res.json({ dashboard: await buildDashboard(req.user) });
 }
 
+/** "Cancel": within 2 minutes of accepting, before collecting; the order goes back to the pool. */
+async function cancelOrder(req, res) {
+  await orders.cancelForDriver(req.user.driver_id, parse(v.uuidSchema, req.params.id));
+  res.json({ dashboard: await buildDashboard(req.user) });
+}
+
 /** The receipt photo of an order in the driver's current run. */
 async function orderReceipt(req, res) {
   const file = await orders.getReceiptFileForDriver(parse(v.uuidSchema, req.params.id), req.user.driver_id);
@@ -281,6 +287,7 @@ module.exports = {
   addPoolGroup,
   rejectPoolGroup,
   rejectPoolOrder,
+  cancelOrder,
   orderReceipt,
   uploadDocument,
 };

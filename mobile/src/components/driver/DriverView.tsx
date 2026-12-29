@@ -151,6 +151,7 @@ function DriveScreen() {
     advanceActiveStop,
     leaveAtDoor,
     findNewOrders,
+    cancelMyOrder,
     setActiveScreen,
     isOnline: online,
     setOnline,
@@ -187,6 +188,23 @@ function DriveScreen() {
         await chooseImage('Photo of where you left it')
       : await pickImage('camera');
     if (image) await leaveAtDoor(image);
+  };
+
+  // Orders the driver may still hand back: within 2 minutes of accepting, not collected.
+  const cancellable = batch.filter((o) => (o.driverCancelSecondsLeft ?? 0) > 0 && o.status === 'driver_assigned');
+  const cancelOrder = async (order: LiveOrder) => {
+    const go = await new Promise<boolean>((resolve) =>
+      Alert.alert(
+        'Cancel this order?',
+        `${order.externalOrderId || 'This order'} from ${order.restaurantName} goes back to the pool for other drivers. You won’t see it again for a while.`,
+        [
+          { text: 'Keep it', style: 'cancel', onPress: () => resolve(false) },
+          { text: 'Cancel order', style: 'destructive', onPress: () => resolve(true) },
+        ],
+        { cancelable: true, onDismiss: () => resolve(false) }
+      )
+    );
+    if (go) await cancelMyOrder(order.id);
   };
 
   const navigating = driverBatchStatus === 'accepted_navigating' && batch.length > 0;
@@ -426,6 +444,20 @@ function DriveScreen() {
                 testID="leave-at-door"
               />
             )}
+            {cancellable.map((o) => (
+              <Pressable
+                key={o.id}
+                onPress={() => run(`cancel-${o.id}`, () => cancelOrder(o))}
+                disabled={!!busy}
+                style={styles.cancelRow}
+                testID="driver-cancel-order">
+                <Ionicons name="close-circle-outline" size={16} color={C.ink2} />
+                <Text style={styles.cancelText} numberOfLines={1}>
+                  Cancel {cancellable.length > 1 ? o.externalOrderId || 'order' : 'order'} ·{' '}
+                  {formatCountdown(o.driverCancelSecondsLeft ?? 0)} left
+                </Text>
+              </Pressable>
+            ))}
           </View>
         ) : completed ? (
           <View style={[styles.sheetBody, styles.center]}>
@@ -1357,6 +1389,8 @@ const styles = StyleSheet.create({
     backgroundColor: C.primarySoft,
   },
   poolNudgeText: { ...Brand.type.captionStrong, color: C.ink, flexShrink: 1 },
+  cancelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 6 },
+  cancelText: { ...Brand.type.captionStrong, color: C.ink2, fontVariant: ['tabular-nums'] },
   poolTimer: { ...Brand.type.captionStrong, color: C.ink3, fontVariant: ['tabular-nums'] },
   poolTimerLow: { color: C.primary },
   poolActions: { flexDirection: 'row', alignItems: 'center', gap: 10 },

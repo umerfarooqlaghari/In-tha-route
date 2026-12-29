@@ -18,6 +18,9 @@ let refreshToken: string | null = null;
 let handlers: Handlers | null = null;
 let refreshing: Promise<AuthSession> | null = null;
 
+// Refresh answers that mean the sign-in is over.
+const SESSION_ENDED = ['INVALID_REFRESH_TOKEN', 'ACCOUNT_DISABLED', 'UNAUTHENTICATED'];
+
 export function configureApiClient(next: Handlers) {
   handlers = next;
 }
@@ -51,7 +54,9 @@ export function refreshSession(): Promise<AuthSession> {
       return session;
     })
     .catch((err) => {
-      if (err instanceof ApiError && err.code !== 'NETWORK_ERROR' && refreshToken === token) {
+      // Only a real "no" from the server signs the user out. A server that is restarting,
+      // busy or briefly broken (5xx, 429, a page that is not our JSON) keeps them in.
+      if (err instanceof ApiError && SESSION_ENDED.includes(err.code) && refreshToken === token) {
         setApiSession(null);
         handlers?.onExpired();
       }

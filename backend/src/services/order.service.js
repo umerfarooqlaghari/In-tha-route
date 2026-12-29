@@ -108,6 +108,8 @@ function toLiveOrder(row, { view, now = new Date(), maskDelivered = false, nextP
     poolSecondsLeft: inPool(row) && row.pool_expires_at ? Math.max(0, Math.ceil((row.pool_expires_at - now) / 1000)) : undefined,
     // The scanned receipt photo. A driver gets it for the orders in their run, never in the pool.
     hasReceipt: pool ? undefined : Boolean(row.receipt_file_id),
+    // The driver may still cancel it (seconds left, counted from when they accepted it).
+    driverCancelSecondsLeft: view === 'driver' ? dispatch.driverCancelSecondsLeft(row, now) || undefined : undefined,
     // The customer didn't answer and the driver left it at the door, with a photo of where.
     leftAtDoor: Boolean(row.left_at_door),
     hasDeliveryPhoto: view === 'restaurant' || view === 'admin' ? Boolean(row.delivery_photo_file_id) : undefined,
@@ -531,6 +533,15 @@ async function cancelForAdmin(user, orderId, reason) {
   });
 }
 
+/** The driver cancels an order they accepted a moment ago: it goes back to the pool. */
+async function cancelForDriver(driverId, orderId) {
+  const order = await dispatch.cancelByDriver(driverId, orderId);
+  push.later(async () => {
+    await push.driverHandedBack(order);
+    await dispatch.notifyNearbyDrivers(order.id);
+  });
+}
+
 /** Admin takes an order off its driver and puts it back in the pool for someone else. */
 async function releaseForAdmin(orderId) {
   const { order } = await dispatch.releaseToPool(orderId);
@@ -584,6 +595,7 @@ module.exports = {
   cancelForRestaurant,
   cancelForAdmin,
   releaseForAdmin,
+  cancelForDriver,
   sendAttentionAlerts,
   toLiveOrder,
   listLiveForRestaurant,

@@ -140,6 +140,8 @@ export interface LiveOrder {
   poolGroupSize?: number;
   /** Order pool only: this driver tapped Reject on it. It stays at the bottom of their pool. */
   rejectedByYou?: boolean;
+  /** Driver, in their run: seconds left to cancel it (only for 2 minutes after accepting). Counts down locally. */
+  driverCancelSecondsLeft?: number;
   /** In the pool: seconds left before it leaves the pool (0: nobody took it in time). Counts down locally. */
   poolSecondsLeft?: number;
   /** Which pool window this is; it changes each time the order goes back into the pool. */
@@ -518,6 +520,8 @@ interface InThaRouteContextType {
   appendOrderToDriverBatch: (orderId: string) => Promise<{ ok: boolean; message: string }>;
   /** Driver: remove a pool order from my pool only. */
   rejectPoolOrder: (orderId: string) => Promise<boolean>;
+  /** Driver: cancel an order I accepted (within 2 minutes, before collecting); it goes back to the pool. */
+  cancelMyOrder: (orderId: string) => Promise<boolean>;
   /** Driver: take a double or triple delivery from the pool in one go. */
   acceptPoolGroup: (orderIds: string[]) => Promise<{ ok: boolean; message: string }>;
   /** Driver: move a double or triple delivery to the bottom of my pool. */
@@ -801,6 +805,8 @@ export function InThaRouteProvider({ children }: { children: React.ReactNode }) 
             ...o,
             remainingSeconds: Math.max(0, o.remainingSeconds - elapsed),
             poolSecondsLeft: o.poolSecondsLeft === undefined ? undefined : Math.max(0, o.poolSecondsLeft - elapsed),
+            driverCancelSecondsLeft:
+              o.driverCancelSecondsLeft === undefined ? undefined : Math.max(0, o.driverCancelSecondsLeft - elapsed),
           }
     );
   }, [data, dash.receivedAt, now]);
@@ -877,6 +883,13 @@ export function InThaRouteProvider({ children }: { children: React.ReactNode }) 
   };
 
   const rejectPoolOrder = (orderId: string) => attempt(() => call('POST', `/api/driver/pool/${orderId}/reject`));
+
+  const cancelMyOrder = async (orderId: string) => {
+    const ok = await attempt(() => call('POST', `/api/driver/orders/${orderId}/cancel`));
+    // Refused (too late, or already collected): show the run as it is now.
+    if (!ok) refreshDashboard();
+    return ok;
+  };
 
   const acceptPoolGroup = async (orderIds: string[]) => {
     try {
@@ -1133,6 +1146,7 @@ export function InThaRouteProvider({ children }: { children: React.ReactNode }) 
         findNewOrders,
         appendOrderToDriverBatch,
         rejectPoolOrder,
+        cancelMyOrder,
         acceptPoolGroup,
         rejectPoolGroup,
         findDriversAgain,

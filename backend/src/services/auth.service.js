@@ -84,12 +84,20 @@ async function login({ email, password }) {
 }
 
 async function refresh(refreshToken) {
-  const userId = await tokens.consumeRefreshToken(refreshToken);
-  const user = await users.findById(userId);
-  if (!user || !user.is_active) {
-    throw new AppError(401, 'INVALID_REFRESH_TOKEN', 'Refresh token is invalid or expired.');
+  try {
+    return await db.withTransaction(async (client) => {
+      const { userId, parentId } = await tokens.consumeRefreshToken(refreshToken, client);
+      const user = await users.findById(userId, client);
+      if (!user || !user.is_active) {
+        throw new AppError(401, 'INVALID_REFRESH_TOKEN', 'Refresh token is invalid or expired.');
+      }
+      return { user: users.toPublicUser(user), tokens: await tokens.issueTokens(user, client, { parentId }) };
+    });
+  } catch (err) {
+    // Revoked after the rollback, so it sticks.
+    if (err.theftOf) await tokens.revokeAllForUser(err.theftOf);
+    throw err;
   }
-  return { user: users.toPublicUser(user), tokens: await tokens.issueTokens(user) };
 }
 
 const logout = (refreshToken) => tokens.revokeRefreshToken(refreshToken);

@@ -24,7 +24,7 @@ import {
   Stat,
   Stepper,
 } from '@/components/ui';
-import { Brand, formatCountdown, formatGbp, formatPoolTime, sourceColor } from '@/constants/brand';
+import { Brand, formatCountdown, formatGbp, formatPoolTime, sourceColor, stepPoolTime } from '@/constants/brand';
 import { coordsForPostcode } from '@/constants/geo';
 import {
   DriverPolicy,
@@ -1172,8 +1172,7 @@ function DeliverySettingsScreen() {
   const restaurant = restaurants.find((r) => r.id === activeRestaurantId) ?? restaurants[0];
   const ownTime = restaurant.poolWindowSeconds ?? null;
   const poolTime = ownTime ?? algorithm.poolWindowSeconds;
-  const setPoolTime = (delta: number) =>
-    updatePoolTime(restaurant.id, Math.max(30, Math.min(1800, poolTime + delta)));
+  const setPoolTime = (direction: 1 | -1) => updatePoolTime(restaurant.id, stepPoolTime(poolTime, direction));
 
   return (
     <Screen>
@@ -1215,8 +1214,8 @@ function DeliverySettingsScreen() {
           <Stepper
             name="Time in pool"
             value={formatPoolTime(poolTime)}
-            onDecrement={() => setPoolTime(-30)}
-            onIncrement={() => setPoolTime(30)}
+            onDecrement={() => setPoolTime(-1)}
+            onIncrement={() => setPoolTime(1)}
           />
         </View>
         {ownTime != null && (

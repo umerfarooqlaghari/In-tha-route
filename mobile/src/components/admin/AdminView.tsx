@@ -25,7 +25,7 @@ import {
   Stat,
   Stepper,
 } from '@/components/ui';
-import { Brand, formatGbp, formatPoolTime, sourceColor } from '@/constants/brand';
+import { Brand, formatGbp, formatPoolTime, sourceColor, stepPoolTime } from '@/constants/brand';
 import { coordsForPostcode } from '@/constants/geo';
 import { DriverPolicy, DriverProfile, KycDocument, LiveOrder, RestaurantPartner, useInThaRoute } from '@/context/InThaRouteContext';
 import { UploadedFile } from '@/components/UploadedFile';
@@ -1107,8 +1107,8 @@ function PricingScreen() {
           <Stepper
             name="Time in pool"
             value={formatPoolTime(algorithm.poolWindowSeconds)}
-            onDecrement={() => updateAlgorithmConfig({ poolWindowSeconds: Math.max(30, algorithm.poolWindowSeconds - 30) })}
-            onIncrement={() => updateAlgorithmConfig({ poolWindowSeconds: Math.min(1800, algorithm.poolWindowSeconds + 30) })}
+            onDecrement={() => updateAlgorithmConfig({ poolWindowSeconds: stepPoolTime(algorithm.poolWindowSeconds, -1) })}
+            onIncrement={() => updateAlgorithmConfig({ poolWindowSeconds: stepPoolTime(algorithm.poolWindowSeconds, 1) })}
           />
         </View>
         {!algorithm.noDistanceLimit && (

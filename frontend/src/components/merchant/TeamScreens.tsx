@@ -24,7 +24,7 @@ import { Avatar, Badge, Button, Card, CardHeader, EmptyState, Modal, Skeleton, S
 import { Field } from "@/components/ui/field";
 import { useToast } from "@/components/ui/toast";
 import { ApiError, errorMessage } from "@/lib/api";
-import { cn, formatGbp, formatPoolTime, initials, VEHICLE_SHORT } from "@/lib/format";
+import { cn, formatGbp, formatPoolTime, initials, stepPoolTime, VEHICLE_SHORT } from "@/lib/format";
 import { milesBetween, pinFor } from "@/lib/geo";
 import { useMerchant } from "@/lib/merchant-store";
 import type { DriverPolicy, DriverProfile, Vehicle } from "@/lib/types";
@@ -366,7 +366,7 @@ export function DeliverySettingsScreen() {
   const standardTime = data.algorithm.poolWindowSeconds;
   const ownTime = restaurant.poolWindowSeconds ?? null;
   const poolTime = ownTime ?? standardTime;
-  const setPoolTime = (delta: number) => updatePoolTime(Math.max(30, Math.min(1800, poolTime + delta)));
+  const setPoolTime = (direction: 1 | -1) => updatePoolTime(stepPoolTime(poolTime, direction));
 
   return (
     <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
@@ -408,7 +408,7 @@ export function DeliverySettingsScreen() {
                 {ownTime == null ? "Standard time" : "Your time"} · then the order leaves the pool
               </span>
             </span>
-            <Stepper name="Time in pool" value={formatPoolTime(poolTime)} onDecrement={() => setPoolTime(-30)} onIncrement={() => setPoolTime(30)} />
+            <Stepper name="Time in pool" value={formatPoolTime(poolTime)} onDecrement={() => setPoolTime(-1)} onIncrement={() => setPoolTime(1)} />
           </div>
           {ownTime != null && (
             <button onClick={() => updatePoolTime(null)} className="mt-3 text-sm font-semibold text-brand hover:underline">

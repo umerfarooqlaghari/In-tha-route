@@ -6,7 +6,7 @@ import { useState } from "react";
 
 import { AnimatedNumber, Card, CardHeader, Segmented, Skeleton, Stepper } from "@/components/ui";
 import { useAdmin } from "@/lib/admin-store";
-import { formatGbp, formatPoolTime, ORDINALS } from "@/lib/format";
+import { formatGbp, formatPoolTime, ORDINALS, stepPoolTime } from "@/lib/format";
 import type { AlgorithmConfig } from "@/lib/types";
 
 type NudgeKey =
@@ -188,8 +188,8 @@ export function PricingScreen() {
             <Stepper
               name="Time in pool"
               value={formatPoolTime(algorithm.poolWindowSeconds)}
-              onDecrement={() => updateAlgorithm({ poolWindowSeconds: Math.max(30, algorithm.poolWindowSeconds - 30) })}
-              onIncrement={() => updateAlgorithm({ poolWindowSeconds: Math.min(1800, algorithm.poolWindowSeconds + 30) })}
+              onDecrement={() => updateAlgorithm({ poolWindowSeconds: stepPoolTime(algorithm.poolWindowSeconds, -1) })}
+              onIncrement={() => updateAlgorithm({ poolWindowSeconds: stepPoolTime(algorithm.poolWindowSeconds, 1) })}
             />
           </SettingRow>
           {!algorithm.noDistanceLimit && (

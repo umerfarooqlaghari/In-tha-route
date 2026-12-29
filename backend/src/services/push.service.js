@@ -216,6 +216,23 @@ async function orderRemovedFromRun(order, kind) {
   return sendToUsers([rows[0].user_id], { title: text[0], body: text[1], data });
 }
 
+/** A driver cancelled an order they had just accepted: the merchant is told it is back in the pool. */
+async function driverHandedBack(order) {
+  await realtime.ordersChanged([order.id]).catch(() => {});
+  const { rows } = await db.query(
+    `SELECT r.owner_user_id, u.full_name AS driver FROM restaurants r
+       LEFT JOIN driver_profiles d ON d.id = $2 LEFT JOIN users u ON u.id = d.user_id
+      WHERE r.id = $1`,
+    [order.restaurant_id, order.assigned_driver_id]
+  );
+  if (!rows[0]) return 0;
+  return sendToUsers([rows[0].owner_user_id], {
+    title: 'Driver cancelled',
+    body: `${rows[0].driver || 'The driver'} cancelled ${ref(order)}. It is back in the pool for other drivers.`,
+    data: { type: 'order', orderId: order.id },
+  });
+}
+
 /** An admin cancelled a restaurant's order. */
 async function orderCancelledByAdmin(order) {
   await realtime.ordersChanged([order.id]).catch(() => {});
@@ -284,6 +301,7 @@ module.exports = {
   newOrderNearby,
   orderRemovedFromRun,
   orderCancelledByAdmin,
+  driverHandedBack,
   attentionAlert,
   isValidToken,
   register,
