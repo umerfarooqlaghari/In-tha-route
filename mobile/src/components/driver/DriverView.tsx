@@ -357,7 +357,8 @@ function DriveScreen() {
                 icon={current.type === 'pickup' ? 'bag-handle-outline' : 'home-outline'}
               />
               <SourceBadge source={current.order.source} />
-              <Text style={styles.muted} numberOfLines={1}>
+              {/* Big and black, so the driver and the restaurant can match the order at a glance. */}
+              <Text style={styles.orderNumber} numberOfLines={1} testID="driver-order-number">
                 {current.order.externalOrderId}
               </Text>
             </View>
@@ -592,8 +593,16 @@ function OrderPoolScreen() {
           ? { title: 'You’re offline', subtitle: 'Go online to see orders near you.' }
           : { title: 'No orders nearby', subtitle: 'New orders near you appear here straight away.' };
 
+  // Where to collect each order (one pin per restaurant), then where each one goes.
+  const pickups = new Map<string, LiveOrder>();
+  for (const o of pool) if (!pickups.has(o.restaurantId)) pickups.set(o.restaurantId, o);
   const pins: MapPin[] = [
     { id: 'driver', kind: 'driver', coordinate: myLocation ?? DRIVER_START },
+    ...[...pickups.values()].map((o) => ({
+      id: `p-${o.restaurantId}`,
+      kind: 'pickup' as const,
+      coordinate: o.pickupCoords ?? coordsForPostcode(o.restaurantPostcode),
+    })),
     ...pool.map((o, i) => ({
       id: o.id,
       kind: 'dropoff' as const,
@@ -1389,6 +1398,7 @@ const styles = StyleSheet.create({
     backgroundColor: C.primarySoft,
   },
   poolNudgeText: { ...Brand.type.captionStrong, color: C.ink, flexShrink: 1 },
+  orderNumber: { fontSize: 20, fontWeight: '700', color: C.ink, flexShrink: 1, fontVariant: ['tabular-nums'] },
   cancelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 6 },
   cancelText: { ...Brand.type.captionStrong, color: C.ink2, fontVariant: ['tabular-nums'] },
   poolTimer: { ...Brand.type.captionStrong, color: C.ink3, fontVariant: ['tabular-nums'] },
