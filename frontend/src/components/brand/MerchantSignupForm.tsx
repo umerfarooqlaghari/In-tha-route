@@ -203,6 +203,17 @@ export function MerchantSignupForm() {
                 {loading ? "Creating account…" : "Create account"}
               </Button>
             </div>
+            <p className="text-center text-xs text-ink-3">
+              By creating an account you agree to the{" "}
+              <Link href="/terms" target="_blank" className="font-semibold text-ink-2 underline-offset-4 hover:underline">
+                Terms
+              </Link>{" "}
+              and{" "}
+              <Link href="/privacy" target="_blank" className="font-semibold text-ink-2 underline-offset-4 hover:underline">
+                Privacy policy
+              </Link>
+              .
+            </p>
           </motion.form>
         )}
       </AnimatePresence>

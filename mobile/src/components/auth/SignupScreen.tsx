@@ -7,6 +7,7 @@ import { Button, Chip, Field, SectionLabel } from '@/components/ui';
 import { Brand } from '@/constants/brand';
 import { useInThaRoute } from '@/context/InThaRouteContext';
 import { ApiError, SignupInput, signupRequest, Vehicle } from '@/services/authApi';
+import { openWebPage, WebPage } from '@/utils/webPages';
 
 const C = Brand.colors;
 
@@ -231,6 +232,17 @@ export function SignupScreen({
 
         <FormError message={formError} />
         <Button label="Create account" onPress={submit} loading={loading} style={styles.cta} />
+        <Text style={styles.agree}>
+          By creating an account you agree to the{' '}
+          <Text style={styles.link} onPress={() => openWebPage(WebPage.terms)} accessibilityRole="link">
+            Terms
+          </Text>{' '}
+          and{' '}
+          <Text style={styles.link} onPress={() => openWebPage(WebPage.privacy)} accessibilityRole="link">
+            Privacy policy
+          </Text>
+          .
+        </Text>
         <Button label="I already have an account" variant="ghost" onPress={onLogin} />
       </View>
     </AuthLayout>
@@ -243,4 +255,6 @@ const styles = StyleSheet.create({
   help: { ...Brand.type.caption, color: C.ink3, marginTop: -8 },
   errorText: { ...Brand.type.caption, color: C.primary },
   cta: { marginTop: 8 },
+  agree: { ...Brand.type.caption, color: C.ink3, textAlign: 'center' },
+  link: { color: C.ink2, fontWeight: '700', textDecorationLine: 'underline' },
 });

@@ -110,6 +110,11 @@ export function AuthShell({
             {children}
           </motion.div>
         </div>
+        <nav className="flex justify-center gap-4 text-xs text-ink-3">
+          <Link href="/privacy" className="hover:text-ink">Privacy</Link>
+          <Link href="/terms" className="hover:text-ink">Terms</Link>
+          <Link href="/delete-account" className="hover:text-ink">Delete account</Link>
+        </nav>
       </section>
     </main>
   );

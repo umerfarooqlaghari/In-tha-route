@@ -159,7 +159,12 @@ export function Welcome() {
         transition={{ delay: 1.4 }}
         className="relative z-10 mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-2 px-5 pb-6 text-xs text-white/45 sm:px-8"
       >
-        <span>© Velogo</span>
+        <span className="flex flex-wrap gap-x-4 gap-y-1">
+          <span>© Velogo</span>
+          <Link href="/privacy" className="hover:text-white">Privacy</Link>
+          <Link href="/terms" className="hover:text-white">Terms</Link>
+          <Link href="/delete-account" className="hover:text-white">Delete account</Link>
+        </span>
         <span>Richmond · Twickenham · Isleworth · Teddington · Hounslow</span>
       </motion.footer>
     </main>

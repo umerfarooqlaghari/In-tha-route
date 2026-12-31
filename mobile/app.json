@@ -9,7 +9,7 @@
     "userInterfaceStyle": "light",
     "ios": {
       "bundleIdentifier": "com.in-tha-route.delivery",
-      "supportsTablet": true,
+      "supportsTablet": false,
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "LSApplicationQueriesSchemes": ["comgooglemaps", "waze"]
@@ -42,7 +42,12 @@
           "imageWidth": 240
         }
       ],
-      "expo-secure-store",
+      [
+        "expo-secure-store",
+        {
+          "faceIDPermission": "Velogo can use Face ID to keep your saved sign-in secure on this phone."
+        }
+      ],
       [
         "expo-build-properties",
         {
@@ -65,6 +70,8 @@
         {
           "locationWhenInUsePermission": "Velogo shows your position on the map and offers you orders near you while you are online.",
           "locationAlwaysAndWhenInUsePermission": "While you are online or on a delivery, Velogo keeps sharing your position when the phone is locked, so merchants know when you will arrive and you get offers near you.",
+          "locationAlwaysPermission": "While you are online or on a delivery, Velogo keeps sharing your position when the phone is locked, so merchants know when you will arrive and you get offers near you.",
+          "motionUsagePermission": "Velogo uses motion data while you are on a delivery to keep your position accurate and save battery.",
           "isIosBackgroundLocationEnabled": true,
           "isAndroidBackgroundLocationEnabled": true,
           "isAndroidForegroundServiceEnabled": true

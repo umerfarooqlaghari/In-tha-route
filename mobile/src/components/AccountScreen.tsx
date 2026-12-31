@@ -2,13 +2,14 @@ import { Ionicons } from '@expo/vector-icons';
 import React, { useState } from 'react';
 import { Alert, Image, StyleSheet, Text, View } from 'react-native';
 
-import { Avatar, Button, Card, Field, Hint, Screen, SectionLabel, Sheet } from '@/components/ui';
+import { Avatar, Button, Card, Divider, Field, Hint, IconTile, ListRow, Screen, SectionLabel, Sheet } from '@/components/ui';
 import { API_URL } from '@/constants/api';
 import { Brand } from '@/constants/brand';
 import { useInThaRoute } from '@/context/InThaRouteContext';
 import { api } from '@/services/apiClient';
 import { ApiError, AuthSession, AuthUser } from '@/services/authApi';
 import { chooseLogo } from '@/utils/pickImage';
+import { openWebPage, WebPage } from '@/utils/webPages';
 
 const C = Brand.colors;
 
@@ -28,8 +29,33 @@ export function AccountScreen() {
       {role === 'restaurant' && user.restaurant && <BusinessCard user={user} />}
       <DetailsCard user={user} />
       <PasswordCard />
+      <LegalCard />
       <DeleteCard />
     </Screen>
+  );
+}
+
+/** The privacy policy and terms, on the website. */
+function LegalCard() {
+  return (
+    <>
+      <SectionLabel>Legal</SectionLabel>
+      <Card>
+        <ListRow
+          left={<IconTile icon="shield-checkmark-outline" size={34} />}
+          title="Privacy policy"
+          onPress={() => openWebPage(WebPage.privacy)}
+          chevron
+        />
+        <Divider />
+        <ListRow
+          left={<IconTile icon="document-text-outline" size={34} />}
+          title="Terms and conditions"
+          onPress={() => openWebPage(WebPage.terms)}
+          chevron
+        />
+      </Card>
+    </>
   );
 }
 
