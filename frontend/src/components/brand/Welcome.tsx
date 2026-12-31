@@ -23,7 +23,7 @@ export function Welcome() {
       <div className="pointer-events-none absolute -top-40 -right-40 size-[38rem] rounded-full bg-grape-700/40 blur-[120px]" />
       <div className="pointer-events-none absolute -bottom-48 -left-40 size-[34rem] rounded-full bg-grape-800/50 blur-[120px]" />
 
-      <header className="relative z-10 mx-auto flex w-full max-w-7xl items-center justify-between px-5 pt-6 sm:px-8">
+      <header className="relative z-10 mx-auto flex w-full max-w-7xl items-center justify-between gap-4 px-5 pt-6 sm:px-8">
         <motion.div
           initial={{ opacity: 0, y: -12 }}
           animate={{ opacity: 1, y: 0 }}
@@ -31,17 +31,30 @@ export function Welcome() {
           className="flex items-center gap-3"
         >
           <LogoMark className="size-10 drop-shadow-[0_6px_20px_rgb(0_0_0/0.5)]" />
-          <Wordmark light className="text-lg" />
+          {/* On small phones the logo alone leaves room for the links. */}
+          <span className="hidden min-[420px]:block">
+            <Wordmark light className="text-lg" />
+          </span>
         </motion.div>
-        <motion.span
+        <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ delay: 0.4 }}
-          className="hidden items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3.5 py-1.5 text-xs font-medium text-white/80 backdrop-blur sm:flex"
+          className="flex items-center gap-4 sm:gap-6"
         >
-          <span className="size-1.5 rounded-full bg-emerald-400 shadow-[0_0_10px] shadow-emerald-400" />
-          South-West London · live
-        </motion.span>
+          <nav aria-label="Legal" className="flex items-center gap-3 text-xs font-semibold text-white/80 sm:gap-5 sm:text-sm">
+            <Link href="/privacy" className="rounded transition hover:text-white focus-visible:outline-2 focus-visible:outline-white">
+              Privacy policy
+            </Link>
+            <Link href="/terms" className="rounded transition hover:text-white focus-visible:outline-2 focus-visible:outline-white">
+              Terms &amp; conditions
+            </Link>
+          </nav>
+          <span className="hidden items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3.5 py-1.5 text-xs font-medium text-white/80 backdrop-blur lg:flex">
+            <span className="size-1.5 rounded-full bg-emerald-400 shadow-[0_0_10px] shadow-emerald-400" />
+            South-West London · live
+          </span>
+        </motion.div>
       </header>
 
       <section className="relative z-10 mx-auto grid w-full max-w-7xl flex-1 items-center gap-12 px-5 py-12 sm:px-8 lg:grid-cols-[1.1fr_1fr] lg:gap-16">
