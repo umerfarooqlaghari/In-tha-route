@@ -123,6 +123,14 @@ export const signupRequest = (input: SignupInput) => post<AuthSession>('/api/aut
 export const loginRequest = (email: string, password: string) =>
   post<AuthSession>('/api/auth/login', { email, password });
 
+/** Emails a 6-digit reset code. The answer is the same whether or not the email has an account. */
+export const forgotPasswordRequest = (email: string) =>
+  post<{ message: string }>('/api/auth/forgot-password', { email });
+
+/** Sets a new password with the emailed code. Signs the account out everywhere; sign in after. */
+export const resetPasswordRequest = (email: string, code: string, newPassword: string) =>
+  post<null>('/api/auth/reset-password', { email, code, newPassword });
+
 /** Trades a refresh token for a new session. Each refresh token works once. */
 export const refreshRequest = (refreshToken: string) =>
   post<AuthSession>('/api/auth/refresh', { refreshToken });

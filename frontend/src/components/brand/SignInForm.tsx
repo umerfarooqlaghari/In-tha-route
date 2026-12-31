@@ -9,6 +9,7 @@ import { Field } from "@/components/ui/field";
 import { ApiError, DISABLED_MESSAGE, errorMessage, getSession, loginRequest, request, saveSession, takeNotice, type Portal } from "@/lib/api";
 import type { UserRole } from "@/lib/types";
 import { FormError } from "./AuthShell";
+import { ForgotPasswordForm } from "./ForgotPasswordForm";
 
 const WRONG_ROLE: Record<Portal, string> = {
   admin: "This account isn’t an administrator. Merchants sign in from the Merchant option on the start page.",
@@ -33,6 +34,7 @@ export function SignInForm({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [forgot, setForgot] = useState(false);
 
   // Already signed in on this browser: go straight in. Otherwise say why the last session ended, if it was ended for us.
   useEffect(() => {
@@ -45,6 +47,37 @@ export function SignInForm({
     }
   }, [portal, role, redirectTo, router]);
 
+  /** Signs in and opens the portal; a wrong-role account is signed out again with a message. */
+  const signInWith = async (address: string, pass: string) => {
+    const session = await loginRequest(address, pass);
+    if (session.user.role !== role) {
+      // Don't keep a session for the wrong portal.
+      request("POST", "/api/auth/logout", { refreshToken: session.tokens.refreshToken }).catch(() => {});
+      setFormError(WRONG_ROLE[portal]);
+      setLoading(false);
+      return;
+    }
+    saveSession(portal, session);
+    router.replace(redirectTo);
+  };
+
+  if (forgot) {
+    return (
+      <ForgotPasswordForm
+        portal={portal}
+        initialEmail={email.trim().toLowerCase()}
+        onBack={() => setForgot(false)}
+        onDone={async (address, pass) => {
+          setEmail(address);
+          setPassword("");
+          await signInWith(address, pass);
+          // Only reached for a wrong-role account: show the message on the sign-in form.
+          setForgot(false);
+        }}
+      />
+    );
+  }
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const next: Record<string, string> = {};
@@ -56,16 +89,7 @@ export function SignInForm({
 
     setLoading(true);
     try {
-      const session = await loginRequest(email.trim().toLowerCase(), password);
-      if (session.user.role !== role) {
-        // Don't keep a session for the wrong portal.
-        request("POST", "/api/auth/logout", { refreshToken: session.tokens.refreshToken }).catch(() => {});
-        setFormError(WRONG_ROLE[portal]);
-        setLoading(false);
-        return;
-      }
-      saveSession(portal, session);
-      router.replace(redirectTo);
+      await signInWith(email.trim().toLowerCase(), password);
     } catch (err) {
       if (err instanceof ApiError && err.code === "ACCOUNT_DISABLED") setFormError(DISABLED_MESSAGE);
       else if (err instanceof ApiError && Object.keys(err.fields).length) setErrors(err.fields);
@@ -98,6 +122,15 @@ export function SignInForm({
         onChange={(e) => setPassword(e.target.value)}
         error={errors.password}
       />
+      <div className="-mt-2 text-right">
+        <button
+          type="button"
+          onClick={() => setForgot(true)}
+          className="text-sm font-bold text-brand underline-offset-4 hover:underline"
+        >
+          Forgot password?
+        </button>
+      </div>
       <Button
         type="submit"
         size="lg"

@@ -98,6 +98,12 @@ async function resetRestaurantPassword(req, res) {
   res.json(await restaurants.resetPassword(parse(v.uuidSchema, req.params.id)));
 }
 
+/** A new temporary password for a driver who forgot theirs, shown to the admin once. */
+async function resetDriverPassword(req, res) {
+  const resets = require('../services/passwordReset.service');
+  res.json(await resets.resetDriverPassword(parse(v.uuidSchema, req.params.id)));
+}
+
 /** Adds or removes credits for one merchant by hand. */
 async function adjustRestaurantCredits(req, res) {
   const { credits: amount, note } = parse(v.adjustCreditsSchema, req.body);
@@ -167,6 +173,7 @@ module.exports = {
   updateRestaurantFee,
   updateRestaurantStatus,
   resetRestaurantPassword,
+  resetDriverPassword,
   adjustRestaurantCredits,
   creditActivity,
   cancelOrder,

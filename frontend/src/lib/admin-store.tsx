@@ -44,6 +44,8 @@ interface AdminState {
   adjustCredits: (restaurantId: string, credits: number, note: string) => Promise<boolean>;
   /** A new temporary password for a merchant who forgot theirs. null if it failed. */
   resetMerchantPassword: (restaurantId: string) => Promise<{ email: string; temporaryPassword: string } | null>;
+  /** The same for a driver (platform or a merchant's own). null if it failed. */
+  resetDriverPassword: (driverId: string) => Promise<{ email: string; temporaryPassword: string } | null>;
 }
 
 const AdminContext = createContext<AdminState | null>(null);
@@ -213,6 +215,14 @@ export function AdminProvider({ user, children }: { user: AuthUser; children: Re
     resetMerchantPassword: async (id) => {
       try {
         return await api<{ email: string; temporaryPassword: string }>("admin", "POST", `/api/admin/restaurants/${id}/reset-password`);
+      } catch (err) {
+        toast({ tone: "error", title: "Couldn’t reset the password", body: errorMessage(err) });
+        return null;
+      }
+    },
+    resetDriverPassword: async (id) => {
+      try {
+        return await api<{ email: string; temporaryPassword: string }>("admin", "POST", `/api/admin/drivers/${id}/reset-password`);
       } catch (err) {
         toast({ tone: "error", title: "Couldn’t reset the password", body: errorMessage(err) });
         return null;

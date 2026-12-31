@@ -10,6 +10,7 @@ import {
   ChevronRight,
   Clock3,
   Eye,
+  KeyRound,
   Mail,
   Phone,
   Search,
@@ -25,6 +26,7 @@ import { useAdmin } from "@/lib/admin-store";
 import { cleanTitle, cn, shortName, VEHICLE_SHORT } from "@/lib/format";
 import type { DriverProfile, KycDocument } from "@/lib/types";
 import { FileViewer } from "./FileViewer";
+import { DriverResetPasswordDialog } from "./MerchantDialogs";
 
 type Status = "all" | "pending" | "active" | "rejected";
 
@@ -37,6 +39,7 @@ export function DriversScreen() {
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [rejecting, setRejecting] = useState<DriverProfile | null>(null);
+  const [passwordFor, setPasswordFor] = useState<DriverProfile | null>(null);
   const [reason, setReason] = useState("");
   // The uploaded files of one driver, stepped through one at a time.
   const [viewer, setViewer] = useState<{ driver: DriverProfile; docs: KycDocument[]; index: number } | null>(null);
@@ -165,9 +168,10 @@ export function DriversScreen() {
                     setRejecting(d);
                   }}
                   onOpenDoc={(doc) => openDoc(d, doc)}
+                  onResetPassword={() => setPasswordFor(d)}
                 />
               ) : (
-                <InHouseDriver key={d.id} driver={d} index={i} />
+                <InHouseDriver key={d.id} driver={d} index={i} onResetPassword={() => setPasswordFor(d)} />
               )
             )}
           </AnimatePresence>
@@ -269,7 +273,18 @@ export function DriversScreen() {
           </div>
         )}
       </Modal>
+
+      <DriverResetPasswordDialog driver={passwordFor} onClose={() => setPasswordFor(null)} />
     </div>
+  );
+}
+
+/** For a driver who forgot their password: opens the reset dialog. */
+function ResetPasswordButton({ onClick }: { onClick: () => void }) {
+  return (
+    <Button size="sm" variant="ghost" icon={<KeyRound className="size-4" />} className="mt-4 w-full ring-1 ring-line" onClick={onClick}>
+      Reset password
+    </Button>
   );
 }
 
@@ -280,6 +295,7 @@ function PlatformDriver({
   onApprove,
   onReject,
   onOpenDoc,
+  onResetPassword,
 }: {
   driver: DriverProfile;
   index: number;
@@ -287,6 +303,7 @@ function PlatformDriver({
   onApprove: () => void;
   onReject: () => void;
   onOpenDoc: (doc: KycDocument) => void;
+  onResetPassword: () => void;
 }) {
   const verified = d.kycDocuments.filter((k) => k.status === "verified").length;
   const total = d.kycDocuments.length;
@@ -416,11 +433,12 @@ function PlatformDriver({
           </Button>
         </div>
       )}
+      <ResetPasswordButton onClick={onResetPassword} />
     </motion.div>
   );
 }
 
-function InHouseDriver({ driver: d, index }: { driver: DriverProfile; index: number }) {
+function InHouseDriver({ driver: d, index, onResetPassword }: { driver: DriverProfile; index: number; onResetPassword: () => void }) {
   return (
     <motion.div
       layout
@@ -438,7 +456,12 @@ function InHouseDriver({ driver: d, index }: { driver: DriverProfile; index: num
         </p>
         <p className="mt-1 text-[12px] text-ink-3">{d.completedDeliveries} deliveries</p>
       </div>
-      <Badge tone="info">No docs</Badge>
+      <div className="flex flex-col items-end gap-2">
+        <Badge tone="info">No docs</Badge>
+        <Button size="sm" variant="ghost" icon={<KeyRound className="size-4" />} className="ring-1 ring-line" onClick={onResetPassword}>
+          Reset password
+        </Button>
+      </div>
     </motion.div>
   );
 }

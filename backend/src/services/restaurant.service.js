@@ -128,4 +128,4 @@ async function resetPassword(id) {
   return { email: rows[0].email, temporaryPassword: password };
 }
 
-module.exports = { toPartner, getWithCounts, listWithCounts, ensureCoords, updatePolicy, setActive, resetPassword };
+module.exports = { toPartner, getWithCounts, listWithCounts, ensureCoords, updatePolicy, setActive, resetPassword, temporaryPassword };

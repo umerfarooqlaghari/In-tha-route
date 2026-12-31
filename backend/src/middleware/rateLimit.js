@@ -30,4 +30,14 @@ const chatLimiter = rateLimit({
   message: { error: { code: 'RATE_LIMITED', message: 'You are sending messages too fast. Please wait a moment.' } },
 });
 
-module.exports = { authLimiter, scanLimiter, chatLimiter };
+// Forgot password: each request can send an email, so far fewer than sign-in attempts.
+const resetLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: () => process.env.NODE_ENV === 'test',
+  message: { error: { code: 'RATE_LIMITED', message: 'Too many attempts. Try again in an hour.' } },
+});
+
+module.exports = { authLimiter, resetLimiter, scanLimiter, chatLimiter };

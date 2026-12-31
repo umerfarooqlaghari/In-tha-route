@@ -7,7 +7,7 @@ import { Button, Modal } from "@/components/ui";
 import { Field } from "@/components/ui/field";
 import { useAdmin } from "@/lib/admin-store";
 import { cn, formatGbp, shortName } from "@/lib/format";
-import type { RestaurantPartner } from "@/lib/types";
+import type { DriverProfile, RestaurantPartner } from "@/lib/types";
 
 /** Sets a merchant's own per-delivery fee, or puts them back on the standard fee. */
 export function FeeDialog({ merchant, onClose }: { merchant: RestaurantPartner | null; onClose: () => void }) {
@@ -169,20 +169,59 @@ export function ResetPasswordDialog({ merchant, onClose }: { merchant: Restauran
       subtitle={merchant ? shortName(merchant.name) : undefined}
       width="max-w-md"
     >
-      {merchant && <ResetPasswordForm key={merchant.id} merchant={merchant} onDone={onClose} />}
+      {merchant && <MerchantReset key={merchant.id} merchant={merchant} onDone={onClose} />}
     </Modal>
   );
 }
 
-function ResetPasswordForm({ merchant, onDone }: { merchant: RestaurantPartner; onDone: () => void }) {
+function MerchantReset({ merchant, onDone }: { merchant: RestaurantPartner; onDone: () => void }) {
   const { resetMerchantPassword } = useAdmin();
+  return (
+    <ResetPasswordForm
+      accountEmail={merchant.ownerEmail ?? "the merchant’s account"}
+      who="merchant"
+      onReset={() => resetMerchantPassword(merchant.id)}
+      onDone={onDone}
+    />
+  );
+}
+
+/** The same for a driver who forgot their password (the apps also have "Forgot password?"). */
+export function DriverResetPasswordDialog({ driver, onClose }: { driver: DriverProfile | null; onClose: () => void }) {
+  const { resetDriverPassword } = useAdmin();
+  return (
+    <Modal open={!!driver} onClose={onClose} title="Reset password" subtitle={driver?.name} width="max-w-md">
+      {driver && (
+        <ResetPasswordForm
+          key={driver.id}
+          accountEmail={driver.email}
+          who="driver"
+          onReset={() => resetDriverPassword(driver.id)}
+          onDone={onClose}
+        />
+      )}
+    </Modal>
+  );
+}
+
+function ResetPasswordForm({
+  accountEmail,
+  who,
+  onReset,
+  onDone,
+}: {
+  accountEmail: string;
+  who: "merchant" | "driver";
+  onReset: () => Promise<{ email: string; temporaryPassword: string } | null>;
+  onDone: () => void;
+}) {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ email: string; temporaryPassword: string } | null>(null);
   const [copied, setCopied] = useState(false);
 
   const reset = async () => {
     setBusy(true);
-    setResult(await resetMerchantPassword(merchant.id));
+    setResult(await onReset());
     setBusy(false);
   };
   const copy = async () => {
@@ -199,8 +238,8 @@ function ResetPasswordForm({ merchant, onDone }: { merchant: RestaurantPartner; 
     return (
       <div className="space-y-5">
         <p className="text-sm text-ink-2">
-          This makes a new temporary password for <b className="text-ink">{merchant.ownerEmail ?? "the merchant’s account"}</b>.
-          Their current password stops working and they are signed out on the web and in the app.
+          This makes a new temporary password for <b className="text-ink">{accountEmail}</b>.
+          Their current password stops working and they are signed out {who === "merchant" ? "on the web and in the app" : "of the app"}.
         </p>
         <div className="flex flex-col gap-3 sm:flex-row">
           <Button variant="secondary" className="flex-1" disabled={busy} onClick={onDone}>
@@ -228,7 +267,7 @@ function ResetPasswordForm({ merchant, onDone }: { merchant: RestaurantPartner; 
         </div>
       </div>
       <p className="text-[13px] text-ink-3">
-        Send this to the merchant. It is shown only now. They can sign in with it and change it under their account settings.
+        Send this to the {who}. It is shown only now. They can sign in with it and change it under their account settings.
       </p>
       <Button variant="dark" className="w-full" onClick={onDone}>
         Done

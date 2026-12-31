@@ -2,7 +2,7 @@ const express = require('express');
 
 const controller = require('../controllers/auth.controller');
 const authenticate = require('../middleware/authenticate');
-const { authLimiter } = require('../middleware/rateLimit');
+const { authLimiter, resetLimiter } = require('../middleware/rateLimit');
 const asyncHandler = require('../utils/asyncHandler');
 
 const router = express.Router();
@@ -121,12 +121,52 @@ const router = express.Router();
  *     responses:
  *       200: { description: Current user }
  *       401: { description: Missing, invalid or expired access token }
+ *
+ * /api/auth/forgot-password:
+ *   post:
+ *     summary: Email a 6-digit password reset code
+ *     description: >
+ *       Always answers 202, whether or not the email has an account. The code lasts 15 minutes,
+ *       works once and allows 5 wrong guesses; asking again ends the earlier code.
+ *     tags: [Auth]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema: { type: object, required: [email], properties: { email: { type: string, format: email } } }
+ *     responses:
+ *       202: { description: Accepted }
+ *       400: { description: Not a valid email }
+ *       429: { description: Too many requests }
+ *
+ * /api/auth/reset-password:
+ *   post:
+ *     summary: Set a new password with the emailed code
+ *     description: Signs the account out on every device. The apps then sign in with the new password.
+ *     tags: [Auth]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [email, code, newPassword]
+ *             properties:
+ *               email: { type: string, format: email }
+ *               code: { type: string, example: "482913" }
+ *               newPassword: { type: string, minLength: 8 }
+ *     responses:
+ *       204: { description: Password changed }
+ *       400: { description: "Wrong, used or expired code (INVALID_RESET_CODE), or the new password breaks a rule" }
+ *       429: { description: Too many requests }
  */
 router.post('/signup', authLimiter, asyncHandler(controller.signup));
 router.post('/login', authLimiter, asyncHandler(controller.login));
 router.post('/refresh', authLimiter, asyncHandler(controller.refresh));
 router.post('/logout', asyncHandler(controller.logout));
 router.get('/me', authenticate, asyncHandler(controller.me));
+router.post('/forgot-password', resetLimiter, asyncHandler(controller.forgotPassword));
+router.post('/reset-password', resetLimiter, asyncHandler(controller.resetPassword));
 
 // Your own account (every role): name and email, password, and deleting it.
 const account = require('../controllers/account.controller');

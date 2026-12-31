@@ -83,4 +83,22 @@ async function removePushToken(req, res) {
   res.status(204).end();
 }
 
-module.exports = { signup, login, refresh, logout, me, savePushToken, removePushToken };
+/** POST /api/auth/forgot-password — always 202; a code is emailed only if the account exists. */
+async function forgotPassword(req, res) {
+  const { forgotPasswordSchema } = require('../validators/auth.validator');
+  const { email } = parse(forgotPasswordSchema, req.body);
+  // Answered before the lookup and the email, so the reply time says nothing about the account.
+  res.status(202).json({ message: 'If an account uses this email, we have sent it a 6-digit code.' });
+  require('../services/passwordReset.service')
+    .requestReset(email)
+    .catch((err) => console.error(`Password reset email failed: ${err.message}`));
+}
+
+/** POST /api/auth/reset-password — the emailed code and a new password; signs out every device. */
+async function resetPassword(req, res) {
+  const { resetPasswordSchema } = require('../validators/auth.validator');
+  await require('../services/passwordReset.service').resetPassword(parse(resetPasswordSchema, req.body));
+  res.status(204).end();
+}
+
+module.exports = { signup, login, refresh, logout, me, savePushToken, removePushToken, forgotPassword, resetPassword };

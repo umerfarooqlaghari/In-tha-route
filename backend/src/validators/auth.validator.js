@@ -98,6 +98,17 @@ const refreshSchema = z.object({
   refreshToken: z.string({ error: 'refreshToken is required.' }).min(1, 'refreshToken is required.').max(500),
 });
 
+const forgotPasswordSchema = z.object({ email: emailSchema });
+
+const resetPasswordSchema = z.object({
+  email: emailSchema,
+  code: z
+    .string({ error: 'Enter the 6-digit code from the email.' })
+    .transform((v) => v.replace(/\s/g, ''))
+    .refine((v) => /^\d{6}$/.test(v), 'Enter the 6-digit code from the email.'),
+  newPassword: passwordSchema,
+});
+
 module.exports = {
   emailSchema,
   passwordSchema,
@@ -107,4 +118,6 @@ module.exports = {
   SIGNUP_SCHEMAS,
   loginSchema,
   refreshSchema,
+  forgotPasswordSchema,
+  resetPasswordSchema,
 };
