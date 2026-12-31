@@ -5,7 +5,7 @@ import { Alert, AppState, Linking } from 'react-native';
 
 import { Brand } from '@/constants/brand';
 import type { LatLng } from '@/constants/geo';
-import { api } from '@/services/apiClient';
+import { api, ensureApiSession } from '@/services/apiClient';
 
 // Send a new position at most this often, or sooner after moving this far.
 const SEND_EVERY_MS = 15_000;
@@ -71,6 +71,8 @@ try {
   TaskManager.defineTask<{ locations: Location.LocationObject[] }>(BACKGROUND_LOCATION_TASK, async ({ data, error }) => {
     if (error || !data?.locations?.length) return;
     const fix = data.locations[data.locations.length - 1];
+    // With the app closed this runs on its own, before any screen has loaded the sign-in.
+    if (!(await ensureApiSession())) return;
     report({ latitude: fix.coords.latitude, longitude: fix.coords.longitude });
   });
 } catch {
@@ -87,10 +89,18 @@ async function stopBackgroundUpdates() {
   }
 }
 
+/**
+ * Keeps reporting while the phone is locked or another app is open. Needs only "While using"
+ * permission when started with the app on screen: iOS keeps it running (blue location pill),
+ * Android runs it as a foreground service (the "sharing your location" notification).
+ * "Always" also keeps it going after the app is closed.
+ */
 async function startBackgroundUpdates() {
-  if (await Location.hasStartedLocationUpdatesAsync(BACKGROUND_LOCATION_TASK)) return;
+  // Restart rather than keep a run started by an older version with other settings.
+  await stopBackgroundUpdates();
   await Location.startLocationUpdatesAsync(BACKGROUND_LOCATION_TASK, {
-    accuracy: Location.Accuracy.Balanced,
+    // GPS, so fixes keep coming while the driver waits in one place.
+    accuracy: Location.Accuracy.High,
     timeInterval: SEND_EVERY_MS,
     // Time-driven, not movement-driven, so a driver waiting in one place stays visible.
     distanceInterval: 0,
@@ -114,7 +124,7 @@ async function ensureBackgroundPermission(askedBefore: { current: boolean }): Pr
   const agree = await new Promise<boolean>((resolve) =>
     Alert.alert(
       'Keep sharing your location',
-      'Choose “Allow all the time” / “Always” so merchants and offers still see where you are when your phone is locked during a delivery. It is only used while you are online.',
+      'Choose “Allow all the time” / “Always” so your location keeps updating even if the app gets closed. It is only used while you are online.',
       [
         { text: 'Not now', style: 'cancel', onPress: () => resolve(false) },
         { text: 'Continue', onPress: () => resolve(true) },
@@ -128,8 +138,9 @@ async function ensureBackgroundPermission(askedBefore: { current: boolean }): Pr
 /**
  * Follows the driver's GPS position while `active` (online or on a run) and reports it to
  * the server, which uses it for nearby offers, route estimates and the live maps.
- * With "Always" permission it keeps reporting when the phone is locked or the app is in the
- * background (needs a development or store build; Expo Go only reports while open).
+ * It keeps reporting when the phone is locked or the app is in the background, with "While
+ * using" or "Always" permission (needs a development or store build; Expo Go only reports
+ * while open).
  * Returns the latest position, or null if location is off or not allowed.
  */
 export function useDriverLocation(active: boolean): LatLng | null {
@@ -215,13 +226,18 @@ export function useDriverLocation(active: boolean): LatLng | null {
           subscription.remove();
           return;
         }
-        // Keep reporting in the background when the driver allows it.
+        // Keep reporting with the phone locked or the app in the background. This works with
+        // "While using" too, so it starts first; "Always" is then asked for once, so it also
+        // carries on after the app is closed.
         try {
-          if (await ensureBackgroundPermission(askedForAlways)) {
-            if (!cancelled) await startBackgroundUpdates();
-          }
+          if (!cancelled) await startBackgroundUpdates();
         } catch {
           // Background location is not available in this build (e.g. Expo Go): foreground only.
+        }
+        try {
+          if (!cancelled) await ensureBackgroundPermission(askedForAlways);
+        } catch {
+          // Could not ask: the updates above keep running while the app is open or in the background.
         }
       } catch {
         // Location services unavailable (e.g. turned off): carry on without a position.

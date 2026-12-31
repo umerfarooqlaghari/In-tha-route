@@ -64,15 +64,12 @@ const createOrderSchema = z
       .max(180, 'Preparation time is too long.'),
     // hybrid: the pool, open to the restaurant's own drivers and platform drivers alike.
     dispatchType: z.enum(['open_platform', 'own_driver', 'hybrid'], { error: 'Choose who delivers this order.' }),
+    // Left out with own_driver: "Auto", the nearest free in-house driver is chosen.
     ownDriverId: z.uuid('Choose one of your drivers.').optional(),
     // The photo saved by the scan this order came from.
     receiptFileId: z.uuid().optional().catch(undefined),
     // The merchant was told this receipt is already posted and chose to post it again.
     repeat: z.boolean().optional().default(false),
-  })
-  .refine((o) => o.dispatchType !== 'own_driver' || o.ownDriverId, {
-    path: ['ownDriverId'],
-    message: 'Choose one of your drivers.',
   });
 
 // In-house drivers are created by their restaurant and sign in with these details.

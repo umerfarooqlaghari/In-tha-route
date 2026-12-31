@@ -1,0 +1,47 @@
+# A driver whose sign-in has ended (on the server, without the app signing out) is taken
+# offline within a minute and is no longer offered orders. The app shows them as offline.
+appId: com.in-tha-route.delivery
+---
+- runScript:
+    file: scripts/control.js
+    env:
+      ACTION: driverOffline
+      EMAIL: driver1@e2e.test
+- launchApp
+- runFlow:
+    file: common/login.yaml
+    env:
+      EMAIL: driver1@e2e.test
+- runFlow: common/location-prompts.yaml
+- runFlow:
+    file: common/go.yaml
+    env:
+      SCREEN: live_route
+- runFlow: common/location-prompts.yaml
+- tapOn: "Go online"
+- runFlow: common/location-prompts.yaml
+- runScript:
+    file: scripts/control.js
+    env:
+      ACTION: driverStatus
+      EMAIL: driver1@e2e.test
+      STATUS: approved_online
+      SECONDS: "15"
+- runScript:
+    file: scripts/control.js
+    env:
+      ACTION: endSignIn
+      EMAIL: driver1@e2e.test
+# The server's check runs every minute.
+- runScript:
+    file: scripts/control.js
+    env:
+      ACTION: driverStatus
+      EMAIL: driver1@e2e.test
+      STATUS: offline
+      SECONDS: "90"
+# The app picks it up on its next refresh: offline, nothing offered.
+- extendedWaitUntil:
+    visible: "Go online"
+    timeout: 40000
+- assertVisible: "You’re offline"

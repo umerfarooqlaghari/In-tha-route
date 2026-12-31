@@ -106,6 +106,26 @@ const withinReach = (here, pickup, config) => {
   return !pickup || pickup.latitude == null || geo.straightLineMiles(here, pickup) <= config.offerRadiusMiles;
 };
 
+const pinAt = (lat, lng) => (lat != null && lng != null ? { latitude: Number(lat), longitude: Number(lng) } : null);
+const dropoff = (r) => pinAt(r.dropoff_latitude, r.dropoff_longitude);
+
+/**
+ * Whether two orders fit in one run: ready within the admin's prep-time window of each other,
+ * collected from the same restaurant (or restaurants within the pickup radius), and delivered
+ * within the drop-off radius of each other. Orders with no drop-off pin never fit.
+ */
+function fitOneRun(a, b, config) {
+  if (Math.abs(new Date(a.ready_at) - new Date(b.ready_at)) > config.maxPrepTimeWindowMinutes * 60000) return false;
+  if (a.restaurant_id !== b.restaurant_id) {
+    const p = pinAt(a.pickup_latitude, a.pickup_longitude);
+    const q = pinAt(b.pickup_latitude, b.pickup_longitude);
+    if (!p || !q || geo.straightLineMiles(p, q) > config.maxPickupRadiusMiles) return false;
+  }
+  const d = dropoff(a);
+  const e = dropoff(b);
+  return Boolean(d && e) && geo.straightLineMiles(d, e) <= config.maxDropoffRadiusMiles;
+}
+
 /**
  * Groups pool orders one driver could do in a single run, shown as a double or triple delivery:
  *  - ready within the admin's prep-time window of each other,
@@ -118,20 +138,7 @@ const withinReach = (here, pickup, config) => {
  */
 function groupPoolOrders(rows, config, room) {
   if (room < 2) return [];
-  const windowMs = config.maxPrepTimeWindowMinutes * 60000;
-  const at = (lat, lng) => (lat != null && lng != null ? { latitude: Number(lat), longitude: Number(lng) } : null);
-  const dropoff = (r) => at(r.dropoff_latitude, r.dropoff_longitude);
-  const fits = (a, b) => {
-    if (Math.abs(new Date(a.ready_at) - new Date(b.ready_at)) > windowMs) return false;
-    if (a.restaurant_id !== b.restaurant_id) {
-      const p = at(a.pickup_latitude, a.pickup_longitude);
-      const q = at(b.pickup_latitude, b.pickup_longitude);
-      if (!p || !q || geo.straightLineMiles(p, q) > config.maxPickupRadiusMiles) return false;
-    }
-    const d = dropoff(a);
-    const e = dropoff(b);
-    return Boolean(d && e) && geo.straightLineMiles(d, e) <= config.maxDropoffRadiusMiles;
-  };
+  const fits = (a, b) => fitOneRun(a, b, config);
   const used = new Set();
   const groups = [];
   for (const seed of rows) {
@@ -576,6 +583,86 @@ async function takeFromPool(client, driver, config, orderId) {
 }
 
 /**
+ * The run a new in-house order joins: the driver's first run that has not started its
+ * drop-offs yet (null if there is none, and the order starts a new run). Locks it.
+ */
+async function joinableRun(client, driverId) {
+  const { rows } = await client.query(
+    `SELECT b.*, (SELECT count(*) FROM orders o WHERE o.batch_id = b.id)::int AS order_count
+       FROM batches b
+      WHERE b.driver_id = $1 AND b.status IN ('offered', 'accepted')
+      ORDER BY b.created_at ASC
+      FOR UPDATE OF b`,
+    [driverId]
+  );
+  return rows.find((b) => b.status === 'offered' || b.active_stop_index <= b.order_count) ?? null;
+}
+
+/**
+ * "Auto": chooses which of the restaurant's own drivers gets a new order, so busy staff do
+ * not have to pick one. Only drivers who are online and have room in their run count.
+ *  1. A driver still collecting a run where every order fits with this one (the same rule
+ *     as pool groups: ready close together, drop-offs close together): the orders go out
+ *     together. The closest drop-off wins.
+ *  2. A driver with no orders, nearest to the restaurant (no location: after the others).
+ *  3. A driver out delivering: the order starts their next run. Fewest orders first.
+ *  4. Last, a driver still collecting a run this order does not fit with.
+ * Must be called inside the transaction that created the order, after it is saved.
+ * @returns {Promise<string>} the chosen driver's id
+ */
+async function pickOwnDriver(client, restaurantId, orderId) {
+  const config = await pricing.getConfig(client);
+  const none = 'None of your drivers is online with room for another order. Choose a driver yourself, or try again when one is free.';
+  const {
+    rows: [order],
+  } = await client.query(
+    `SELECT o.id, o.restaurant_id, o.ready_at, o.dropoff_latitude, o.dropoff_longitude,
+            r.latitude AS pickup_latitude, r.longitude AS pickup_longitude
+       FROM orders o JOIN restaurants r ON r.id = o.restaurant_id
+      WHERE o.id = $1`,
+    [orderId]
+  );
+  // Locked in id order, so two orders posted at the same moment see each other's choice.
+  const { rows: drivers } = await client.query(
+    `SELECT d.* FROM driver_profiles d JOIN users u ON u.id = d.user_id
+      WHERE d.employer_restaurant_id = $1 AND d.driver_type = 'restaurant_own'
+        AND d.status = 'approved_online' AND u.is_active
+      ORDER BY d.id
+      FOR UPDATE OF d`,
+    [restaurantId]
+  );
+  const pickup = pinAt(order.pickup_latitude, order.pickup_longitude);
+  const ranked = [];
+  for (const d of drivers) {
+    const active = await activeOrderCount(client, d.id);
+    if (active >= config.maxBatchSize) continue;
+    const run = active ? await joinableRun(client, d.id) : null;
+    if (run) {
+      const { rows: inRun } = await client.query(
+        `SELECT id, restaurant_id, ready_at, dropoff_latitude, dropoff_longitude
+           FROM orders WHERE batch_id = $1 AND status IN ${ACTIVE_STATUSES}`,
+        [run.id]
+      );
+      const fitsAll = inRun.length > 0 && inRun.every((o) => fitOneRun(order, o, config));
+      const closest = Math.min(...inRun.map((o) => (fitsAll ? geo.straightLineMiles(dropoff(order), dropoff(o)) : 0)));
+      ranked.push({ id: d.id, tier: fitsAll ? 1 : 4, score: fitsAll ? closest : active });
+      continue;
+    }
+    if (!active) {
+      const here = freshLocation(d);
+      ranked.push({ id: d.id, tier: 2, score: here && pickup ? geo.straightLineMiles(here, pickup) : Infinity });
+      continue;
+    }
+    ranked.push({ id: d.id, tier: 3, score: active });
+  }
+  if (!ranked.length) {
+    throw new AppError(409, 'NO_DRIVER_AVAILABLE', none, [{ field: 'ownDriverId', message: none }]);
+  }
+  ranked.sort((a, b) => a.tier - b.tier || a.score - b.score);
+  return ranked[0].id;
+}
+
+/**
  * A restaurant gives an order to one of its own drivers. There is no offer to
  * accept: the order joins the driver's current run, or starts a new one.
  * Must be called inside the transaction that created the order.
@@ -589,16 +676,7 @@ async function assignToOwnDriver(client, orderId, driverId) {
     const message = `This driver already has ${active} of ${config.maxBatchSize} orders on the way. Choose another driver, or wait until they deliver one.`;
     throw new AppError(409, 'DRIVER_FULL', message, [{ field: 'ownDriverId', message }]);
   }
-  const { rows } = await client.query(
-    `SELECT b.*, (SELECT count(*) FROM orders o WHERE o.batch_id = b.id)::int AS order_count
-       FROM batches b
-      WHERE b.driver_id = $1 AND b.status IN ('offered', 'accepted')
-      ORDER BY b.created_at ASC
-      FOR UPDATE OF b`,
-    [driverId]
-  );
-  // Join the first run that has not started its drop-offs yet.
-  let batch = rows.find((b) => b.status === 'offered' || b.active_stop_index <= b.order_count);
+  let batch = await joinableRun(client, driverId);
   let position;
   if (batch) {
     position = batch.order_count + 1;
@@ -898,5 +976,7 @@ module.exports = {
   appendPoolOrders,
   rejectPoolOrders,
   groupPoolOrders,
+  fitOneRun,
   assignToOwnDriver,
+  pickOwnDriver,
 };

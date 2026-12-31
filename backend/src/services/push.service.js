@@ -186,6 +186,15 @@ async function driverReviewed(driverId, approved) {
     : { title: 'Documents need attention', body: 'Some of your documents were not accepted. Open the app to upload them again.', data: { type: 'account' } });
 }
 
+/** The driver's app stopped reporting in, so they were set offline and get no more orders. */
+async function driverSetOffline(userId, minutes) {
+  return sendToUsers([userId], {
+    title: 'You are offline',
+    body: `We have not heard from your app for ${minutes} minutes, so you will not get new orders. Open the app and go online again.`,
+    data: { type: 'account' },
+  });
+}
+
 /** A new order in the open pool near a driver who has room for it. First to accept gets it. */
 async function newOrderNearby(userId, order) {
   return sendToUsers([userId], {
@@ -298,6 +307,7 @@ async function attentionAlert(orderId, kind) {
 }
 
 module.exports = {
+  driverSetOffline,
   newOrderNearby,
   orderRemovedFromRun,
   orderCancelledByAdmin,

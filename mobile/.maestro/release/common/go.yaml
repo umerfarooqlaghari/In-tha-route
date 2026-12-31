@@ -1,0 +1,11 @@
+# Opens a screen from the side menu: ${SCREEN} is the screen key.
+appId: com.in-tha-route.delivery
+---
+- tapOn:
+    id: "open-menu"
+- extendedWaitUntil:
+    visible:
+      id: "nav-${SCREEN}"
+    timeout: 10000
+- tapOn:
+    id: "nav-${SCREEN}"

@@ -1,0 +1,55 @@
+# A busy restaurant does not pick a driver: "Auto" is chosen already, gives the order to the
+# nearest free driver, and groups the next order going the same way with the same driver.
+appId: com.in-tha-route.delivery
+---
+- runScript:
+    file: scripts/control.js
+    env:
+      ACTION: ownDriversReady
+- launchApp
+- runFlow:
+    file: common/login.yaml
+    env:
+      EMAIL: rest@e2e.test
+- runFlow:
+    file: common/go.yaml
+    env:
+      SCREEN: scan_receipt
+- tapOn: "Manually request"
+- tapOn:
+    id: "manual-name"
+- inputText: "Liam Test"
+- tapOn:
+    id: "manual-phone"
+- inputText: "07700900123"
+- tapOn:
+    id: "manual-address"
+- inputText: "22 Kings Road"
+- tapOn:
+    id: "manual-postcode"
+- inputText: "TW10 6QN"
+- hideKeyboard:
+    optional: true
+- tapOn:
+    id: "manual-continue"
+- scrollUntilVisible:
+    element: "Who delivers?"
+- scrollUntilVisible:
+    element: "Post order"
+# Auto is there and already chosen: staff only press Post.
+# The row reads as one label ("Auto · nearest free driver, Groups orders ..."), hence the wildcards.
+- assertVisible: ".*Auto · nearest free driver.*Groups orders going the same way.*"
+- tapOn: "Post order"
+- extendedWaitUntil:
+    visible: "Order is live"
+    timeout: 30000
+# Ali is at the restaurant; Bilal is 4 miles away.
+- assertVisible: "Ali Khan has it"
+# The next order to the same street, ready at the same time, goes with Ali too.
+- runScript:
+    file: scripts/control.js
+    env:
+      ACTION: postAuto
+      DELIVERY_ADDRESS: "30 Kings Road, Richmond"
+      POSTCODE: "TW10 6QN"
+- assertTrue: ${output.driver == 'Ali Khan'}

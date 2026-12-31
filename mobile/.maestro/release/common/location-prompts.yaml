@@ -1,0 +1,22 @@
+# Answers the location prompts like a driver who does NOT give "Always": "While using" in the
+# system dialog, then "Not now" on the app's own "Always" note.
+appId: com.in-tha-route.delivery
+---
+- extendedWaitUntil:
+    visible: "Allow While Using App|Keep sharing your location"
+    timeout: 8000
+    optional: true
+- runFlow:
+    when:
+      visible: "Allow While Using App"
+    commands:
+      - tapOn: "Allow While Using App"
+- extendedWaitUntil:
+    visible: "Keep sharing your location"
+    timeout: 5000
+    optional: true
+- runFlow:
+    when:
+      visible: "Keep sharing your location"
+    commands:
+      - tapOn: "Not now"

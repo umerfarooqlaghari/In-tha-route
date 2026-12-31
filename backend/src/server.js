@@ -56,6 +56,12 @@ async function start() {
     }
   }, 15_000).unref();
 
+  // Drivers who are signed out, or whose app stopped reporting in, stop being "online".
+  const presence = require('./services/presence.service');
+  setInterval(() => {
+    presence.sweepUnreachableDrivers().catch((err) => console.error('Driver presence sweep failed:', err.message));
+  }, 60_000).unref();
+
   // Receipt photos from scans that were never posted are removed after a day.
   const files = require('./services/file.service');
   const clearUnpostedReceipts = () =>

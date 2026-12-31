@@ -1,0 +1,69 @@
+# Background location with only "While using" permission (the driver said "Not now" to
+# "Always"): the server keeps getting the driver's position while the app is in the
+# background, without the driver opening it again.
+appId: com.in-tha-route.delivery
+---
+- runScript:
+    file: scripts/control.js
+    env:
+      ACTION: driverOffline
+      EMAIL: driver1@e2e.test
+- setLocation:
+    latitude: 51.4613
+    longitude: -0.3037
+- launchApp
+- runFlow:
+    file: common/login.yaml
+    env:
+      EMAIL: driver1@e2e.test
+- runFlow: common/location-prompts.yaml
+- runFlow:
+    file: common/go.yaml
+    env:
+      SCREEN: live_route
+- runFlow: common/location-prompts.yaml
+- tapOn: "Go online"
+- runFlow: common/location-prompts.yaml
+- extendedWaitUntil:
+    notVisible: "Go online"
+    timeout: 20000
+# In the foreground: the position reaches the server.
+- runScript:
+    file: scripts/control.js
+    env:
+      ACTION: driverAt
+      EMAIL: driver1@e2e.test
+      LAT: "51.4613"
+      LNG: "-0.3037"
+# The driver leaves the app (home screen) and drives off.
+- pressKey: Home
+- setLocation:
+    latitude: 51.4705
+    longitude: -0.2902
+- runScript:
+    file: scripts/control.js
+    env:
+      ACTION: driverAt
+      EMAIL: driver1@e2e.test
+      LAT: "51.4705"
+      LNG: "-0.2902"
+      SECONDS: "120"
+# And again, still in the background: updates keep coming, not just one.
+- setLocation:
+    latitude: 51.4801
+    longitude: -0.2750
+- runScript:
+    file: scripts/control.js
+    env:
+      ACTION: driverAt
+      EMAIL: driver1@e2e.test
+      LAT: "51.4801"
+      LNG: "-0.2750"
+      SECONDS: "120"
+- runScript:
+    file: scripts/control.js
+    env:
+      ACTION: driverStatus
+      EMAIL: driver1@e2e.test
+      STATUS: approved_online
+      SECONDS: "3"

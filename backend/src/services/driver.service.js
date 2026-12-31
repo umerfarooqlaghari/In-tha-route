@@ -153,7 +153,13 @@ async function setOnline(driverId, online) {
     }
     const next = online ? 'approved_online' : 'offline';
     if (rows[0].status === next) return;
-    await client.query('UPDATE driver_profiles SET status = $1, updated_at = now() WHERE id = $2', [next, driverId]);
+    // Going online counts as hearing from the app (see presence.service).
+    await client.query(
+      `UPDATE driver_profiles SET status = $1, updated_at = now(),
+              last_contact_at = CASE WHEN $1 = 'approved_online' THEN now() ELSE last_contact_at END
+        WHERE id = $2`,
+      [next, driverId]
+    );
     if (online) {
       await client.query('INSERT INTO driver_online_sessions (driver_id) VALUES ($1)', [driverId]);
     } else {

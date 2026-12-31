@@ -15,6 +15,7 @@ import {
   ScanLine,
   Send,
   UserRound,
+  Zap,
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -40,6 +41,8 @@ type Step = "scan" | "manual" | "confirm" | "done";
 type ManualForm = { name: string; phone: string; address: string; postcode: string; accessCode: string; total: string; note: string };
 const EMPTY_MANUAL: ManualForm = { name: "", phone: "", address: "", postcode: "", accessCode: "", total: "", note: "" };
 
+const AUTO_DRIVER = "auto";
+
 export function NewOrderScreen() {
   const { restaurant, drivers, data, orders, credits, scanReceipt, draftManualOrder, postOrder } = useMerchant();
   const max = data?.algorithm.maxBatchSize ?? 3;
@@ -61,7 +64,8 @@ export function NewOrderScreen() {
   const [showItems, setShowItems] = useState(false);
   const [prep, setPrep] = useState(20);
   const [picked, setPicked] = useState<Dispatch>(defaultDispatch(restaurant?.driverPolicy));
-  const [pickedDriverId, setPickedDriverId] = useState<string | undefined>();
+  // "auto" (the default): the server picks the nearest free driver and groups orders going the same way.
+  const [pickedDriverId, setPickedDriverId] = useState<string>(AUTO_DRIVER);
   const [published, setPublished] = useState<LiveOrder | null>(null);
   // A phone order: typed in, not scanned. Kept so "Back" from Confirm shows what was typed.
   const [typed, setTyped] = useState(false);
@@ -77,7 +81,10 @@ export function NewOrderScreen() {
       : hybridPolicy
         ? "hybrid"
         : "open_platform";
-  const ownDriverId = ownDrivers.some((d) => d.id === pickedDriverId) ? pickedDriverId : ownDrivers[0]?.id;
+  const autoDriver = pickedDriverId === AUTO_DRIVER || !ownDrivers.some((d) => d.id === pickedDriverId);
+  const ownDriverId = autoDriver ? AUTO_DRIVER : pickedDriverId;
+  // Auto only gives orders to drivers who are online now.
+  const autoHasDriver = ownDrivers.some((d) => d.isOnline);
 
   useEffect(() => () => {
     if (preview) URL.revokeObjectURL(preview);
@@ -159,7 +166,7 @@ export function NewOrderScreen() {
         template,
         prepMinutes: prep,
         dispatchType: dispatch,
-        ownDriverId: dispatch === "own_driver" ? ownDriverId : undefined,
+        ownDriverId: dispatch === "own_driver" && !autoDriver ? ownDriverId : undefined,
         address: address.trim(),
         postcode: postcode.trim(),
         accessCode: accessCode.trim(),
@@ -273,7 +280,7 @@ export function NewOrderScreen() {
     !posting &&
     !!address.trim() &&
     !!postcode.trim() &&
-    !(dispatch === "own_driver" && !ownDriverId) &&
+    !(dispatch === "own_driver" && (!ownDrivers.length || (autoDriver && !autoHasDriver))) &&
     !blockedByCredits;
 
   return (
@@ -415,6 +422,32 @@ export function NewOrderScreen() {
             {dispatch === "own_driver" ? (
               ownDrivers.length ? (
                 <div className="space-y-2">
+                  <button
+                    data-testid="auto-driver"
+                    onClick={() => setPickedDriverId(AUTO_DRIVER)}
+                    className={cn(
+                      "flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition",
+                      autoDriver ? "border-brand bg-brand-soft" : "border-line hover:bg-surface-alt"
+                    )}
+                  >
+                    <span className="grid size-10 shrink-0 place-items-center rounded-full bg-brand text-white">
+                      <Zap className="size-5" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-semibold text-ink">Auto · nearest free driver</span>
+                      <span className="block text-xs text-ink-3">
+                        {autoHasDriver
+                          ? "Groups orders going the same way"
+                          : "None of your drivers is online right now"}
+                      </span>
+                    </span>
+                    <span
+                      className={cn(
+                        "size-5 shrink-0 rounded-full border-2",
+                        autoDriver ? "border-brand bg-brand shadow-[inset_0_0_0_3px_white]" : "border-line-strong"
+                      )}
+                    />
+                  </button>
                   {ownDrivers.map((d) => (
                     <button
                       key={d.id}

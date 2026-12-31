@@ -1,4 +1,5 @@
 import { ApiError, AuthSession, HttpMethod, refreshRequest, request } from '@/services/authApi';
+import { loadSession, saveSession } from '@/services/sessionStore';
 
 /**
  * Signed-in API calls. Keeps the short-lived access token in memory, renews it
@@ -49,7 +50,11 @@ export function refreshSession(): Promise<AuthSession> {
       // Ignore the result if the user signed out while this was in flight.
       if (refreshToken === token) {
         setApiSession(session.tokens);
-        handlers?.onSession(session);
+        // Each refresh token works once: the new one must be saved, or the next launch would
+        // present a used one and be signed out. Without the app's screens (a background
+        // location update with the app closed) save it here.
+        if (handlers) handlers.onSession(session);
+        else saveSession(session);
       }
       return session;
     })
@@ -66,6 +71,17 @@ export function refreshSession(): Promise<AuthSession> {
       refreshing = null;
     });
   return refreshing;
+}
+
+/**
+ * For code that can run with the app's screens closed (the background location task): picks
+ * up the saved sign-in if this run of the app has not loaded it yet. False when signed out.
+ */
+export async function ensureApiSession(): Promise<boolean> {
+  if (refreshToken) return true;
+  const stored = await loadSession();
+  if (stored && !refreshToken) setApiSession({ refreshToken: stored.refreshToken });
+  return Boolean(refreshToken);
 }
 
 /** A valid access token, renewed if needed (for requests made outside `api`, such as images). */

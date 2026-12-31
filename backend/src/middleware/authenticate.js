@@ -32,6 +32,8 @@ const authenticate = asyncHandler(async (req, res, next) => {
   if (!user.is_active) throw new AppError(403, 'ACCOUNT_DISABLED', 'This account has been disabled.');
 
   req.user = user;
+  // Any signed-in request shows the driver's app is still there (see presence.service).
+  if (user.driver_id) require('../services/presence.service').touch(user.driver_id);
   next();
 });
 

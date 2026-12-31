@@ -197,6 +197,7 @@ const driverKind = (o: LiveOrder) => (o.assignedDriverType === 'restaurant_own' 
 type Step = 'scan' | 'manual' | 'confirm' | 'done';
 const STEP_INDEX: Record<Step, number> = { scan: 0, manual: 0, confirm: 1, done: 2 };
 const PREP_OPTIONS = [10, 15, 20, 30, 40];
+const AUTO_DRIVER = 'auto';
 
 function StepProgress({ step, typed }: { step: Step; typed: boolean }) {
   const idx = STEP_INDEX[step];
@@ -250,9 +251,13 @@ function NewOrderScreen() {
       : hybridPolicy
         ? 'hybrid'
         : 'open_platform';
-  const [pickedDriverId, setOwnDriverId] = useState<string | undefined>(ownDrivers[0]?.id);
-  // If the chosen driver fills up meanwhile, fall back to the first one with room.
-  const ownDriverId = ownDrivers.some((d) => d.id === pickedDriverId) ? pickedDriverId : ownDrivers[0]?.id;
+  // "auto" (the default): the server picks the nearest free driver and groups orders going the
+  // same way. If a chosen driver fills up meanwhile, it falls back to Auto.
+  const [pickedDriverId, setOwnDriverId] = useState<string>(AUTO_DRIVER);
+  const autoDriver = pickedDriverId === AUTO_DRIVER || !ownDrivers.some((d) => d.id === pickedDriverId);
+  const ownDriverId = autoDriver ? AUTO_DRIVER : pickedDriverId;
+  // Auto only gives orders to drivers who are online now.
+  const autoHasDriver = ownDrivers.some((d) => d.isOnline);
   const [published, setPublished] = useState<LiveOrder | null>(null);
   // A phone order: typed in, not scanned. Kept so "Back" from Confirm shows what was typed.
   const [typed, setTyped] = useState(false);
@@ -315,7 +320,7 @@ function NewOrderScreen() {
       template,
       prepMinutes: prep,
       dispatchType: dispatch,
-      ownDriverId: dispatch === 'own_driver' ? ownDriverId : undefined,
+      ownDriverId: dispatch === 'own_driver' && !autoDriver ? ownDriverId : undefined,
       customAddress: address.trim(),
       customPostcode: postcode.trim(),
       customAccessCode: accessCode.trim(),
@@ -336,11 +341,6 @@ function NewOrderScreen() {
     setManual(EMPTY_MANUAL);
   };
   const setField = (key: keyof ManualForm) => (value: string) => setManual((m) => ({ ...m, [key]: value }));
-
-  // Drivers load with the dashboard, so pick a default once they arrive.
-  useEffect(() => {
-    if (!ownDriverId && ownDrivers[0]) setOwnDriverId(ownDrivers[0].id);
-  }, [ownDriverId, ownDrivers]);
 
   if (step === 'done' && published) {
     // Follow the live copy so the countdown keeps ticking.
@@ -644,7 +644,30 @@ function NewOrderScreen() {
             />
             {dispatch === 'own_driver' ? (
               ownDrivers.length ? (
-                ownDrivers.map((d) => (
+                [
+                  <ListRow
+                    key={AUTO_DRIVER}
+                    onPress={() => setOwnDriverId(AUTO_DRIVER)}
+                    left={
+                      <View style={styles.autoIcon}>
+                        <Ionicons name="flash" size={18} color="#fff" />
+                      </View>
+                    }
+                    title="Auto · nearest free driver"
+                    subtitle={
+                      autoHasDriver
+                        ? 'Groups orders going the same way'
+                        : 'None of your drivers is online right now'
+                    }
+                    right={
+                      <Ionicons
+                        name={autoDriver ? 'radio-button-on' : 'radio-button-off'}
+                        size={22}
+                        color={autoDriver ? C.primary : C.lineStrong}
+                      />
+                    }
+                  />,
+                  ...ownDrivers.map((d) => (
                   <ListRow
                     key={d.id}
                     onPress={() => setOwnDriverId(d.id)}
@@ -659,7 +682,8 @@ function NewOrderScreen() {
                       />
                     }
                   />
-                ))
+                  )),
+                ]
               ) : myDrivers.length ? (
                 <Hint>
                   {`All your drivers already have ${algorithm.maxBatchSize} orders. A driver shows here again as soon as they deliver one.`}
@@ -694,7 +718,11 @@ function NewOrderScreen() {
               onPress={post}
               loading={posting}
               disabled={
-                posting || blockedByCredits || !address.trim() || !postcode.trim() || (dispatch === 'own_driver' && !ownDriverId)
+                posting ||
+                blockedByCredits ||
+                !address.trim() ||
+                !postcode.trim() ||
+                (dispatch === 'own_driver' && (!ownDrivers.length || (autoDriver && !autoHasDriver)))
               }
               style={styles.flex2}
             />
@@ -1250,6 +1278,14 @@ function DeliverySettingsScreen() {
 /* ========================================================================== */
 
 const styles = StyleSheet.create({
+  autoIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: C.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   lowNote: {
     flexDirection: 'row',
     alignItems: 'flex-start',

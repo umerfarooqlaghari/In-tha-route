@@ -409,7 +409,8 @@ async function createOrder(user, input) {
     ]);
   }
 
-  if (input.dispatchType === 'own_driver') {
+  // No driver chosen ("Auto"): the best of the restaurant's own drivers is picked once the order is saved.
+  if (input.dispatchType === 'own_driver' && input.ownDriverId) {
     const { rows } = await db.query(
       `SELECT 1 FROM driver_profiles d JOIN users u ON u.id = d.user_id
         WHERE d.id = $1 AND d.employer_restaurant_id = $2 AND d.driver_type = 'restaurant_own' AND u.is_active`,
@@ -480,7 +481,8 @@ async function createOrder(user, input) {
       ]
     );
     if (input.dispatchType === 'own_driver') {
-      await dispatch.assignToOwnDriver(client, rows[0].id, input.ownDriverId);
+      const driverId = input.ownDriverId || (await dispatch.pickOwnDriver(client, restaurant.id, rows[0].id));
+      await dispatch.assignToOwnDriver(client, rows[0].id, driverId);
     }
     return rows[0].id;
   });
