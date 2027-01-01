@@ -1083,7 +1083,9 @@ function MyDriversScreen() {
 
   return (
     <Screen>
-      <Hint icon="shield-checkmark-outline">In-house drivers don’t need documents.</Hint>
+      <Hint icon="shield-checkmark-outline">
+        In-house drivers only need the email address and password you set to access the app. The establishment is responsible for verifying their right to work and ensuring they meet all legal requirements to carry out deliveries.
+      </Hint>
 
       <Card>
         {own.length === 0 ? (

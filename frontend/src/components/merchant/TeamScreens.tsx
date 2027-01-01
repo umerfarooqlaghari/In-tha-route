@@ -204,10 +204,12 @@ export function MyDriversScreen() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-line bg-surface p-5 shadow-[var(--shadow-card)]">
         <p className="flex items-center gap-3 text-sm text-ink-2">
-          <span className="grid size-10 place-items-center rounded-xl bg-success-soft text-success">
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-success-soft text-success">
             <ShieldCheck className="size-5" />
           </span>
-          In-house drivers don’t need documents. They sign in to the app with the email and password you set.
+          <span className="max-w-2xl">
+            In-house drivers only need the email address and password you set to access the app. The establishment is responsible for verifying their right to work and ensuring they meet all legal requirements to carry out deliveries.
+          </span>
         </p>
         <Button variant="dark" icon={<UserPlus className="size-4" />} onClick={() => setOpen(true)}>
           Add driver
